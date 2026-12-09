@@ -77,6 +77,9 @@ print(now.strftime("%Y-%m-%d %H:%M:%S")) # 2026-12-06 10:30:45
 
 ## 3. Calculate Money Accurately with `Decimal`
 
+Decimal is a data type used to represent decimal numbers with high precision.
+Decimal numbers with high precision means storing and calculating decimal values exactly.
+
 ### The Problem with Decimal Numbers (`float`)
 
 Computers store `float` numbers in a way that is **not always exact**:
