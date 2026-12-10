@@ -1,0 +1,32 @@
+{
+    "PR101": {
+        "name": "Laptop",
+        "price": 55000,
+        "stock": 10,
+        "category": "Electronics"
+    },
+    "PR102": {
+        "name": "Mouse",
+        "price": 500,
+        "stock": 50,
+        "category": "Accessories"
+    },
+    "PR103": {
+        "name": "Keyboard",
+        "price": 1200,
+        "stock": 30,
+        "category": "Accessories"
+    },
+    "PR104": {
+        "name": "Monitor",
+        "price": 12000,
+        "stock": 15,
+        "category": "Electronics"
+    },
+    "PR105": {
+        "name": "USB Cable",
+        "price": 200,
+        "stock": 19,
+        "category": "Accessories"
+    }
+}
