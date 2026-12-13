@@ -1,0 +1,201 @@
+# Inventory and Order Management System (Class-Based)
+
+A program that helps a small store keep track of its products, stock, and customer orders. This version extends the Day 13 classes-and-objects lesson to the entire application.
+
+## Project Files
+
+| File | Main classes / purpose |
+|---|---|
+| `main.py` | `InventoryApp` — connects the objects and runs the 17-option menu |
+| `data.py` | `StoreData` — shared inventory, order history and draft orders |
+| `validation.py` | `Validator` — safe input and validation methods |
+| `products.py` | `Product`, `ProductManager` — product attributes, stock and inventory operations (`get_product`, `format_line`) |
+| `orders.py` | `Order`, `OrderManager` — confirmed orders, returns and cancellations |
+| `reports.py` | `SalesReport` — sales statistics and report display |
+| `storage.py` | `Storage` — load and save product, order and draft objects as JSON |
+| `csv_files.py` | `CsvFiles` — import products and export low-stock reports |
+| `money.py` | `Money` — exact Decimal money conversion |
+| `draft_orders.py` | `DraftOrder`, `DraftOrderManager` — draft orders containing multiple OrderItem objects |
+| `order_item.py` | `OrderItem` — one product line, with a saved unit price and line total |
+| `summaries.py` | `OrderSummary` — build and save a readable order summary file |
+| `web_app.py` | **Day 23:** provided Flask starter — `create_app()` builds the web app and the `InventoryApp` |
+| `api_routes.py` | **Days 23-24:** product routes: read (GET), create (POST), update (PATCH), with pages |
+| `api_checks.py` | **Day 24:** checks for incoming JSON: body, allowed fields, required fields, data types, page settings |
+| `contacts.py` | **Day 24:** `Contact`, `ContactManager` — suppliers and customers |
+| `contact_routes.py` | **Day 24:** supplier routes (provided) and customer routes (adapted) |
+| `api_requests.md` | **Days 23-24:** request examples to try in Postman |
+| `compare_order_item.py` | `OrderItemComparison` — compares the old calculation and the new method |
+| `calculation_checks.py` | `CalculationChecks` — money, quantities, totals and saved-price checks |
+| `file_practice.py` | `FilePractice` — tries good, missing and damaged JSON files |
+| `data/` | Original JSON and CSV data and practice files |
+| `data/suppliers.json`, `data/customers.json` | **Day 24:** sample suppliers and customers |
+| `data/summaries/` | Saved order summary files (created when you save one) |
+| `requirements.txt` | Project dependencies (pytest, flask) |
+| `pytest.ini` | pytest settings: where to find the code and the tests |
+| `tests/conftest.py` | Shared fixtures: `sample_product`, `app`, `products_file` |
+| `tests/test_validation.py` | Tests for quantity and stock checks (`Validator`) |
+| `tests/test_money.py` | Tests for price conversion (`Money.to_money`) |
+| `tests/test_orders.py` | Tests for `OrderItem`, `DraftOrder` totals and saved prices |
+| `tests/test_storage.py` | Tests for reading JSON files and saving/loading `Product` objects |
+| `tests/test_summaries.py` | Tests for `get_product`, `OrderItem.format_line` and order summaries |
+| `tests/test_api.py` | **Day 23:** tests for the GET routes, using Flask's test client |
+| `tests/test_api_products.py` | **Day 24:** tests for creating and updating products, and pagination |
+| `tests/test_api_contacts.py` | **Day 24:** tests for the supplier and customer routes |
+| `../theory.md` | Day 24 theory |
+
+## Setup and run
+
+From the `code` folder:
+
+```bash
+python -m venv .venv
+```
+
+Activate the environment using the command for your platform:
+
+```bash
+# Windows
+.venv\Scripts\activate
+# macOS/Linux
+source .venv/bin/activate
+```
+
+```bash
+pip install -r requirements.txt
+python main.py
+```
+
+## Run the web app (Days 23-24)
+
+```bash
+pip install -r requirements.txt
+python web_app.py
+```
+
+Open http://127.0.0.1:5000/health in a browser, or use Postman. Stop the server with **Ctrl + C**.
+
+| Route | What it does |
+|---|---|
+| `GET /health` | Check the app is running |
+| `GET /products` | List products, 5 per page (`?page=2&per_page=10`, `?category=Accessories`) |
+| `GET /products/<code>` | View one product (404 if it does not exist) |
+| `POST /products` | Create a product (201; 409 for a duplicate code; 400 for invalid input) |
+| `PATCH /products/<code>` | Update name, price, or category (stock cannot be changed here) |
+| `GET /suppliers`, `GET /suppliers/<code>`, `POST /suppliers` | Suppliers |
+| `GET /customers`, `GET /customers/<code>`, `POST /customers` | Customers |
+
+See `api_requests.md` for the expected responses.
+
+The web app and the menu (`python main.py`) use the **same** classes and the **same** data files.
+Use one or the other at a time.
+
+## Complete workflow
+
+1. **Load products:** run `python main.py`. Products, orders, and draft orders load from the `data` folder.
+2. **Prepare an order:** choose **14. Create Draft Order** and add several products. Press Enter to finish.
+3. **Save its summary:** choose **16. Save Order Summary** and enter the draft order ID (for example `D1001`).
+   The summary is saved in `data/summaries/`.
+
+## Menu
+
+| Option | Action |
+|---|---|
+| 1 | Display All Products |
+| 2 | Search Product |
+| 3 | Add New Product |
+| 4 | Update Product Details |
+| 5 | Place Customer Order |
+| 6 | View Order History |
+| 7 | Cancel Customer Order |
+| 8 | Return Ordered Product |
+| 9 | Delete Product |
+| 10 | Generate Sales Report |
+| 11 | Add Stock |
+| 12 | Import Products (CSV) |
+| 13 | Export Low-Stock Report (CSV) |
+| 14 | Create Draft Order |
+| 15 | View Draft Orders |
+| 16 | Save Order Summary |
+| 17 | Exit |
+
+## Day 15 clean-up
+
+| Change | Why |
+|---|---|
+| `ProductManager.get_product(code)` | One place for "find the product or raise `ValueError`", instead of repeating it in `update_product`, `delete_product`, `add_stock`, `place_order` and `add_item_to_draft` |
+| `Validator.check_quantity` renamed to `Validator.check_stock` | Clearer: it checks the **stock**; `check_order_quantity` checks that the quantity is positive |
+| `Product.format_line()` and `OrderItem.format_line()` | One place for how a product or an item is shown as text |
+| `add_stock` reuses `Validator.check_order_quantity` | No repeated quantity check |
+| `OrderSummary` keeps logic (`build_summary_text`, `save_order_summary`) separate from the menu (`save_summary_menu`) | Logic methods have no `input()` or `print()`, so they are easy to test and reuse |
+
+## How the objects work together
+
+```text
+InventoryApp
+  ├── StoreData (shared by all managers)
+  │     ├── inventory: product code -> Product
+  │     ├── order_history: list of Order
+  │     └── draft_orders: list of DraftOrder
+  │                            └── items: list of OrderItem
+  ├── ProductManager
+  ├── OrderManager
+  ├── DraftOrderManager
+  ├── SalesReport
+  ├── Storage
+  ├── CsvFiles
+  └── OrderSummary (uses DraftOrderManager)
+```
+
+`InventoryApp.__init__()` creates one `StoreData` object and passes it to the managers. When an order reduces a product's stock, every manager sees the same `Product` object. A second application instance has its own independent data.
+
+Domain objects use attributes and methods instead of dictionary indexing. The `to_dict()` and `from_dict()` methods translate between objects and the original JSON structure; dictionaries are also used for CSV rows and report results. The original data files do not need migration.
+
+## Example: use objects without the menu
+
+```python
+from main import InventoryApp
+
+app = InventoryApp()  # Empty in-memory data until load_data() is called.
+app.products.add_product("PR102", "Mouse", 500, 50, "Accessories")
+product = app.products.find_product("PR102")
+print(product.name)  # Mouse
+
+order = app.orders.place_order("PR102", 2, 10)
+print(order.total)   # 900.0
+print(product.stock) # 48
+
+draft = app.drafts.create_draft_order()
+item = app.drafts.add_item_to_draft(draft, "PR102", 2)
+print(item.line_total())             # 1000.00
+print(draft.calculate_order_total()) # 1000.00
+```
+
+This example does not save any practice data to disk. To use existing stored data, call `app.storage.load_data()`; to persist changes, call `app.storage.save_data()`.
+
+The old module-level business functions have become methods on manager objects. For example, `find_product(code)` is now `app.products.find_product(code)`. The `to_money`, `check_order_quantity` and `check_stock` helper names remain available as aliases for the original theory examples, while application code uses the `Money` and `Validator` classes.
+
+Confirmed orders retain the original numeric calculation, and draft order prices and totals retain exact `Decimal` calculations. Drafts do not reserve stock, just as in the original program.
+
+## Run the practice checks
+
+```bash
+python compare_order_item.py
+python calculation_checks.py
+python file_practice.py
+python storage.py
+```
+
+The first two scripts use practice objects without changing real data. `file_practice.py` intentionally demonstrates a missing and a damaged file. `storage.py` reads the saved files without changing them.
+
+## Run the tests
+
+From the `code` folder:
+
+```bash
+pip install -r requirements.txt
+pytest -v
+```
+
+All 48 tests should pass. The tests use temporary folders (`tmp_path`), so they never change the real `data` folder.
+
+The `app` fixture in `tests/conftest.py` creates an `InventoryApp` whose data folder is a temporary folder, with two practice products. Tests use it like the program does: `app.products`, `app.drafts`, and so on.

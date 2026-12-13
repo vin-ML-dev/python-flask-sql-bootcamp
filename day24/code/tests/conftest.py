@@ -1,0 +1,70 @@
+"""Shared test setup helpers (fixtures). pytest finds this file automatically."""
+
+import json
+
+import pytest
+
+from main import InventoryApp
+from products import Product
+
+
+@pytest.fixture
+def sample_product():
+    """
+    A sample Product object.
+    Each test gets a fresh, new object.
+    """
+
+    return Product("PR102", "Mouse", 500, 50, "Accessories")
+
+
+@pytest.fixture
+def app(tmp_path):
+    """
+    An InventoryApp with two practice products.
+
+    tmp_path is a built-in pytest fixture: a new, empty folder for each test.
+    The app uses it as its data folder, so the real data folder is never touched.
+    """
+
+    app = InventoryApp(data_folder=tmp_path)
+
+    app.products.add_product("PR102", "Mouse", 500, 50, "Accessories")
+
+    app.products.add_product("PR105", "USB Cable", 200, 20, "Accessories")
+
+    return app
+
+
+@pytest.fixture
+def products_file(tmp_path):
+    """
+    A temporary products.json file with 2 products.
+    """
+
+    products = {
+        "PR101": {"name": "Laptop", "price": 55000, "stock": 10, "category": "Electronics"},
+        "PR102": {"name": "Mouse", "price": 500, "stock": 50, "category": "Accessories"}
+    }
+
+    path = tmp_path / "products.json"
+
+    path.write_text(json.dumps(products), encoding="utf-8")
+
+    return path
+
+
+@pytest.fixture
+def client(products_file):
+    """
+    Day 23: a Flask test client.
+    The app uses the temporary data folder from products_file, with 2 products:
+    PR101 Laptop (Electronics) and PR102 Mouse (Accessories).
+    """
+
+    from web_app import create_app
+
+    app = create_app(data_folder=products_file.parent)
+
+    return app.test_client()
+
