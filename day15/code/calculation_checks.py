@@ -1,122 +1,109 @@
-# ============================================================
-# CALCULATION CHECKS
-#
-# Run: python calculation_checks.py
-#
-# 1. float vs Decimal
-# 2. The to_money helper
-# 3. Positive whole-number quantities
-# 4. Order total with several products
-# 5. Changing a catalog price does not change a saved order price
-#
-# This file uses its own practice data,
-# so it does not change the real data files.
-# ============================================================
-
 from decimal import Decimal
-
-from data import inventory
-from draft_orders import add_item_to_draft, create_draft_order
-from money import to_money
-from validation import check_order_quantity
+from main import InventoryApp
+from money import Money
+from validation import Validator
 
 
-# ------------------------------------------------------------
-# 1. FLOAT VS DECIMAL
-# ------------------------------------------------------------
+class CalculationChecks:
+    def run(self) -> None:
+        self.app = InventoryApp()
 
-print("========== 1. FLOAT VS DECIMAL ==========")
+        print("========== 1. FLOAT VS DECIMAL ==========")
 
-print("float:  ", 0.1 + 0.2)
+        print("float:  ", 0.1 + 0.2)
 
-print("Decimal:", Decimal("0.1") + Decimal("0.2"))
+        print("Decimal:", Decimal("0.1") + Decimal("0.2"))
 
-print("float:  ", 1.10 * 3)
+        print("float:  ", 1.10 * 3)
 
-print("Decimal:", Decimal("1.10") * 3)
-
-
-# ------------------------------------------------------------
-# 2. THE TO_MONEY HELPER
-# ------------------------------------------------------------
-
-print("\n========== 2. TO_MONEY HELPER ==========")
-
-print('to_money("499.99") =', to_money("499.99"))
-
-print("to_money(500)      =", to_money(500))
-
-print('to_money("12.345") =', to_money("12.345"))
+        print("Decimal:", Decimal("1.10") * 3)
 
 
-# ------------------------------------------------------------
-# 3. POSITIVE WHOLE-NUMBER QUANTITIES
-# ------------------------------------------------------------
+        # ------------------------------------------------------------
+        # 2. THE TO_MONEY HELPER
+        # ------------------------------------------------------------
 
-print("\n========== 3. QUANTITY CHECKS ==========")
+        print("\n========== 2. TO_MONEY HELPER ==========")
 
-for quantity in [3, 0, -2]:
+        print('to_money("499.99") =', Money.to_money("499.99"))
 
-    try:
+        print("to_money(500)      =", Money.to_money(500))
 
-        check_order_quantity(quantity)
-
-        print(quantity, "-> valid")
-
-    except ValueError as error:
-
-        print(quantity, "->", error)
-
-for text in ["2.5", "abc"]:
-
-    try:
-
-        int(text)
-
-    except ValueError:
-
-        print(text, "-> rejected by int()")
+        print('to_money("12.345") =', Money.to_money("12.345"))
 
 
-# ------------------------------------------------------------
-# 4. ORDER TOTAL WITH SEVERAL PRODUCTS
-# ------------------------------------------------------------
+        # ------------------------------------------------------------
+        # 3. POSITIVE WHOLE-NUMBER QUANTITIES
+        # ------------------------------------------------------------
 
-print("\n========== 4. ORDER TOTAL ==========")
+        print("\n========== 3. QUANTITY CHECKS ==========")
 
-# Practice products (only in memory, not saved to the files).
-inventory["PR102"] = {"name": "Mouse", "price": 500, "stock": 50, "category": "Accessories"}
+        for quantity in [3, 0, -2]:
 
-inventory["PR105"] = {"name": "USB Cable", "price": 200, "stock": 20, "category": "Accessories"}
+            try:
 
-order = create_draft_order()
+                Validator.check_order_quantity(quantity)
 
-add_item_to_draft(order, "PR102", 2)
+                print(quantity, "-> valid")
 
-add_item_to_draft(order, "PR105", 3)
+            except ValueError as error:
 
-for item in order["items"]:
+                print(quantity, "->", error)
 
-    print(f"{item['quantity']} x {item['name']} @ Rs {item['unit_price']} = Rs {item['line_total']}")
+        for text in ["2.5", "abc"]:
 
-print("Order Total: Rs", order["total"])
+            try:
 
-print("Correct total (1600.00)?", order["total"] == "1600.00")
+                int(text)
+
+            except ValueError:
+
+                print(text, "-> rejected by int()")
 
 
-# ------------------------------------------------------------
-# 5. SAVED PRICE DOES NOT CHANGE
-# ------------------------------------------------------------
+        # ------------------------------------------------------------
+        # 4. ORDER TOTAL WITH SEVERAL PRODUCTS
+        # ------------------------------------------------------------
 
-print("\n========== 5. SAVED PRICE CHECK ==========")
+        print("\n========== 4. ORDER TOTAL ==========")
 
-# The store raises the price of Mouse in the catalog.
-inventory["PR102"]["price"] = 550
+        # Practice products (only in memory, not saved to the files).
+        self.app.products.add_product("PR102", "Mouse", 500, 50, "Accessories")
 
-print("Catalog price of Mouse now: Rs", to_money(inventory["PR102"]["price"]))
+        self.app.products.add_product("PR105", "USB Cable", 200, 20, "Accessories")
 
-print("Price saved in the order:   Rs", order["items"][0]["unit_price"])
+        order = self.app.drafts.create_draft_order()
 
-print("Order total is still:       Rs", order["total"])
+        self.app.drafts.add_item_to_draft(order, "PR102", 2)
 
-print("Saved price unchanged?", order["items"][0]["unit_price"] == "500.00")
+        self.app.drafts.add_item_to_draft(order, "PR105", 3)
+
+        for item in order.items:
+
+            print(f"{item.quantity} x {item.name} @ Rs {item.unit_price} = Rs {item.line_total()}")
+
+        print("Order Total: Rs", str(order.calculate_order_total()))
+
+        print("Correct total (1600.00)?", str(order.calculate_order_total()) == "1600.00")
+
+
+        # ------------------------------------------------------------
+        # 5. SAVED PRICE DOES NOT CHANGE
+        # ------------------------------------------------------------
+
+        print("\n========== 5. SAVED PRICE CHECK ==========")
+
+        # The store raises the price of Mouse in the catalog.
+        self.app.products.find_product("PR102").price = 550
+
+        print("Catalog price of Mouse now: Rs", Money.to_money(self.app.products.find_product("PR102").price))
+
+        print("Price saved in the order:   Rs", str(order.items[0].unit_price))
+
+        print("Order total is still:       Rs", str(order.calculate_order_total()))
+
+        print("Saved price unchanged?", str(order.items[0].unit_price) == "500.00")
+
+
+if __name__ == "__main__":
+    CalculationChecks().run()

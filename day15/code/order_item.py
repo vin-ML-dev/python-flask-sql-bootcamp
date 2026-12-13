@@ -12,8 +12,8 @@
 from decimal import Decimal
 
 # Reuse our existing, tested functions
-from money import to_money
-from validation import check_order_quantity
+from money import Money
+from validation import Validator
 
 
 class OrderItem:
@@ -39,7 +39,7 @@ class OrderItem:
 
         # Reuse: reject 0 or negative quantities.
         # A bad item cannot even be created.
-        check_order_quantity(quantity)
+        Validator.check_order_quantity(quantity)
 
         # Attributes: the data of this object.
         self.code = code.strip().upper()
@@ -47,7 +47,7 @@ class OrderItem:
         self.name = name
 
         # Reuse: save the price as an exact Decimal.
-        self.unit_price = to_money(unit_price)
+        self.unit_price = Money.to_money(unit_price)
 
         self.quantity = quantity
 
@@ -61,6 +61,17 @@ class OrderItem:
         """
 
         return self.unit_price * self.quantity
+
+    def format_line(self) -> str:
+        """
+        Return this item as one line of text.
+        Day 15: used by the draft menus and the order summary file.
+        """
+
+        return (
+            f"{self.quantity} x {self.name} "
+            f"@ Rs {self.unit_price} = Rs {self.line_total()}"
+        )
 
     def to_dict(self) -> dict:
         """
@@ -81,3 +92,8 @@ class OrderItem:
             "line_total": str(self.line_total())
 
         }
+
+    @classmethod
+    def from_dict(cls, data: dict):
+        """Recreate an item using the saved price, not the catalog price."""
+        return cls(data["code"], data["name"], data["unit_price"], data["quantity"])

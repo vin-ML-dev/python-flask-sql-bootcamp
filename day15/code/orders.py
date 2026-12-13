@@ -1,396 +1,378 @@
-# ============================================================
-# ORDERS: PLACE, VIEW, CANCEL, RETURN
-# ============================================================
+"""Confirmed customer orders and their management."""
 
-# Import a built-in Python module to record the order date.
 from datetime import date
-
-# Import data and functions from our own modules.
-from data import order_history
-from products import find_product, get_product
-from validation import check_stock, get_discount, get_positive_integer
+from data import StoreData
+from products import ProductManager
+from validation import Validator
 
 
-# ------------------------------------------------------------
-# CALCULATE ORDER TOTAL
-# ------------------------------------------------------------
+class Order:
+    """One confirmed customer order, including its original price."""
 
-def calculate_total(
-    price: float,
-    quantity: int,
-    discount: float = 0
-) -> float:
-    """
-    Calculate the final order amount.
-    """
+    def __init__(self, order_id: int, order_date: str, product_code: str,
+                 product_name: str, quantity: int, returned_quantity: int,
+                 unit_price: float, discount: float, total: float, status: str):
+        self.order_id = order_id
+        self.order_date = order_date
+        self.product_code = product_code
+        self.product_name = product_name
+        self.quantity = quantity
+        self.returned_quantity = returned_quantity
+        self.unit_price = unit_price
+        self.discount = discount
+        self.total = total
+        self.status = status
 
-    # Calculate original amount.
-    subtotal = price * quantity
+    def remaining_quantity(self) -> int:
+        return self.quantity - self.returned_quantity
 
-    # Calculate discount amount.
-    discount_amount = subtotal * discount / 100
+    def remaining_revenue(self) -> float:
+        return self.total * self.remaining_quantity() / self.quantity
 
-    # Subtract discount from subtotal.
-    total = subtotal - discount_amount
+    def cancel(self) -> None:
+        self.status = "Cancelled"
 
-    return total
+    def record_return(self, quantity: int) -> int:
+        self.returned_quantity += quantity
+        if self.returned_quantity == self.quantity:
+            self.status = "Returned"
+        return self.remaining_quantity()
+
+    def to_dict(self) -> dict:
+        return {"order_id": self.order_id, "order_date": self.order_date,
+                "product_code": self.product_code, "product_name": self.product_name,
+                "quantity": self.quantity, "returned_quantity": self.returned_quantity,
+                "unit_price": self.unit_price, "discount": self.discount,
+                "total": self.total, "status": self.status}
+
+    @classmethod
+    def from_dict(cls, data: dict):
+        return cls(**data)
 
 
-# ------------------------------------------------------------
-# PLACE CUSTOMER ORDER
-# ------------------------------------------------------------
+class OrderManager:
+    def __init__(self, data: StoreData, products: ProductManager):
+        self.data = data
+        self.products = products
 
-def place_order(
-    code: str,
-    quantity: int,
-    discount: float = 0
-) -> dict:
-    """
-    Validate and place a customer order.
 
-    Stock changes only after all validations pass.
-    """
+    def calculate_total(
+        self,
+        price: float,
+        quantity: int,
+        discount: float = 0
+    ) -> float:
+        """
+        Calculate the final order amount.
+        """
 
-    code = code.strip().upper()
+        # Calculate original amount.
+        subtotal = price * quantity
 
-    # STEP 1: Find the product (ValueError if it does not exist).
+        # Calculate discount amount.
+        discount_amount = subtotal * discount / 100
 
-    product = get_product(code)
+        # Subtract discount from subtotal.
+        total = subtotal - discount_amount
 
-    # STEP 2: Check whether enough stock is available.
+        return total
 
-    check_stock(product, quantity)
+    def place_order(
+        self,
+        code: str,
+        quantity: int,
+        discount: float = 0
+    ) -> Order:
+        """
+        Validate and place a customer order.
 
-    # STEP 3: Validate the discount.
+        Stock changes only after all validations pass.
+        """
 
-    if discount < 0 or discount > 100:
+        code = code.strip().upper()
 
-        raise ValueError(
-            "Discount must be between 0 and 100."
+        # STEP 1: Find the product (ValueError if it does not exist).
+
+        product = self.products.get_product(code)
+
+        # STEP 2: Check whether enough stock is available.
+
+        Validator.check_stock(product, quantity)
+
+        # STEP 3: Validate the discount.
+
+        if discount < 0 or discount > 100:
+
+            raise ValueError(
+                "Discount must be between 0 and 100."
+            )
+
+        # STEP 4: Calculate the final order amount.
+
+        total = self.calculate_total(
+            price=product.price,
+            quantity=quantity,
+            discount=discount
         )
 
-    # STEP 4: Calculate the final order amount.
+        # STEP 5: Create a new order ID.
+        # Orders are never removed from the history (cancelled orders stay),
+        # so the next ID is 1001 + the number of orders.
+        # This keeps working after the program restarts.
 
-    total = calculate_total(
-        price=product["price"],
-        quantity=quantity,
-        discount=discount
-    )
+        order_id = 1001 + len(self.data.order_history)
 
-    # STEP 5: Create a new order ID.
-    # Orders are never removed from the history (cancelled orders stay),
-    # so the next ID is 1001 + the number of orders.
-    # This keeps working after the program restarts.
+        # STEP 6: Create an Order object.
 
-    order_id = 1001 + len(order_history)
+        order = Order(order_id, str(date.today()), code, product.name,
+                      quantity, 0, product.price, discount, total, "Completed")
 
-    # STEP 6: Create an order dictionary.
+        # STEP 7: Reduce stock after all validations pass.
 
-    order = {
+        product.remove_stock(quantity)
 
-        "order_id": order_id,
+        # STEP 8: Save order in the order history list.
 
-        # Today's date from the built-in datetime module.
-        "order_date": str(date.today()),
+        self.data.order_history.append(order)
 
-        "product_code": code,
+        # Return order details to the calling function.
+        return order
 
-        "product_name": product["name"],
+    def order_menu(self) -> None:
+        """
+        Collect customer order information.
+        """
 
-        "quantity": quantity,
+        print("\n========== PLACE CUSTOMER ORDER ==========")
 
-        "returned_quantity": 0,
+        try:
 
-        "unit_price": product["price"],
+            code = input("Product Code: ").strip()
 
-        "discount": discount,
+            # Get a valid positive quantity.
+            quantity = Validator.get_positive_integer(
+                "Order Quantity: "
+            )
 
-        "total": total,
+            # Get a valid discount between 0 and 100.
+            discount = Validator.get_discount(
+                "Discount Percentage: "
+            )
 
-        "status": "Completed"
+            # Call place_order() to process the order.
+            order = self.place_order(
+                code,
+                quantity,
+                discount
+            )
 
-    }
+            # Display receipt using the returned Order object.
+            print("\n========== ORDER RECEIPT ==========")
 
-    # STEP 7: Reduce stock after all validations pass.
+            print("Order ID:", order.order_id)
 
-    product["stock"] -= quantity
+            print("Date:", order.order_date)
 
-    # STEP 8: Save order in the order history list.
+            print("Product:", order.product_name)
 
-    order_history.append(order)
+            print("Quantity:", order.quantity)
 
-    # Return order details to the calling function.
-    return order
+            print("Discount:", order.discount, "%")
 
+            print("Total: Rs", order.total)
 
-def order_menu() -> None:
-    """
-    Collect customer order information.
-    """
+            print("\nOrder placed successfully!")
 
-    print("\n========== PLACE CUSTOMER ORDER ==========")
+        except (ValueError, KeyError) as error:
 
-    try:
+            # Display the reason if the order fails.
+            print("\nOrder Failed:", error)
 
-        code = input("Product Code: ").strip()
+    def order_history_menu(self) -> None:
+        """
+        Display all customer orders.
+        """
 
-        # Get a valid positive quantity.
-        quantity = get_positive_integer(
-            "Order Quantity: "
-        )
+        print("\n========== ORDER HISTORY ==========")
 
-        # Get a valid discount between 0 and 100.
-        discount = get_discount(
-            "Discount Percentage: "
-        )
+        # Check whether any orders exist.
+        if not self.data.order_history:
 
-        # Call place_order() to process the order.
-        order = place_order(
-            code,
-            quantity,
-            discount
-        )
+            print("No orders available.")
 
-        # Display receipt using the returned order dictionary.
-        print("\n========== ORDER RECEIPT ==========")
+            return
 
-        print("Order ID:", order["order_id"])
+        # Display each order with numbering.
+        for number, order in enumerate(
+            self.data.order_history, start=1
+        ):
 
-        print("Date:", order["order_date"])
+            print(f"\nOrder Number: {number}")
 
-        print("Product:", order["product_name"])
+            print("Order ID:", order.order_id)
 
-        print("Quantity:", order["quantity"])
+            print("Date:", order.order_date)
 
-        print("Discount:", order["discount"], "%")
+            print("Product:", order.product_name)
 
-        print("Total: Rs", order["total"])
+            print("Quantity:", order.quantity)
 
-        print("\nOrder placed successfully!")
+            print("Returned:", order.returned_quantity)
 
-    except (ValueError, KeyError) as error:
+            print("Total: Rs", order.total)
 
-        # Display the reason if the order fails.
-        print("\nOrder Failed:", error)
+            print("Status:", order.status)
 
+    def cancel_order(self, order_id: int) -> bool:
+        """
+        Cancel an order and restore its remaining quantity.
+        """
 
-# ------------------------------------------------------------
-# VIEW ORDER HISTORY
-# ------------------------------------------------------------
+        # Search for the order using its ID.
+        for order in self.data.order_history:
 
-def order_history_menu() -> None:
-    """
-    Display all customer orders.
-    """
+            if order.order_id == order_id:
 
-    print("\n========== ORDER HISTORY ==========")
+                # Only completed orders can be cancelled.
+                if order.status != "Completed":
 
-    # Check whether any orders exist.
-    if not order_history:
+                    raise ValueError(
+                        "Only completed orders can be cancelled."
+                    )
 
-        print("No orders available.")
-
-        return
-
-    # Display each order with numbering.
-    for number, order in enumerate(
-        order_history, start=1
-    ):
-
-        print(f"\nOrder Number: {number}")
-
-        print("Order ID:", order["order_id"])
-
-        print("Date:", order["order_date"])
-
-        print("Product:", order["product_name"])
-
-        print("Quantity:", order["quantity"])
-
-        print("Returned:", order["returned_quantity"])
-
-        print("Total: Rs", order["total"])
-
-        print("Status:", order["status"])
-
-
-# ------------------------------------------------------------
-# CANCEL CUSTOMER ORDER
-# ------------------------------------------------------------
-
-def cancel_order(order_id: int) -> bool:
-    """
-    Cancel an order and restore its remaining quantity.
-    """
-
-    # Search for the order using its ID.
-    for order in order_history:
-
-        if order["order_id"] == order_id:
-
-            # Only completed orders can be cancelled.
-            if order["status"] != "Completed":
-
-                raise ValueError(
-                    "Only completed orders can be cancelled."
+                # Find the product related to this order.
+                product = self.products.find_product(
+                    order.product_code
                 )
 
-            # Find the product related to this order.
-            product = find_product(
-                order["product_code"]
+                if product is None:
+
+                    raise KeyError("Product no longer exists.")
+
+                # Calculate quantity not already returned.
+                remaining_quantity = order.remaining_quantity()
+
+                # Restore only the remaining quantity to stock.
+                product.add_stock(remaining_quantity)
+
+                # Change order status.
+                order.cancel()
+
+                return True
+
+        # Raise KeyError if no matching order is found.
+        raise KeyError("Order ID not found.")
+
+    def cancel_order_menu(self) -> None:
+        """
+        Collect order ID and cancel the order.
+        """
+
+        print("\n========== CANCEL ORDER ==========")
+
+        try:
+
+            order_id = Validator.get_positive_integer(
+                "Enter Order ID: "
             )
 
-            if product is None:
+            # Call cancel_order() to cancel and restore stock.
+            self.cancel_order(order_id)
 
-                raise KeyError("Product no longer exists.")
+            print("Order cancelled successfully!")
 
-            # Calculate quantity not already returned.
-            remaining_quantity = (
-                order["quantity"] -
-                order["returned_quantity"]
+            print("Remaining product quantity restored.")
+
+        except (ValueError, KeyError) as error:
+
+            print("Error:", error)
+
+    def return_product(
+        self,
+        order_id: int,
+        quantity: int
+    ) -> int:
+        """
+        Return products from a completed order.
+
+        Restore stock only after successful validation.
+
+        Return the remaining returnable quantity.
+        """
+
+        # Return quantity must be positive.
+        if quantity <= 0:
+
+            raise ValueError(
+                "Return quantity must be greater than zero."
             )
 
-            # Restore only the remaining quantity to stock.
-            product["stock"] += remaining_quantity
+        # Search for the order using its ID.
+        for order in self.data.order_history:
 
-            # Change order status.
-            order["status"] = "Cancelled"
+            if order.order_id == order_id:
 
-            return True
+                # Cancelled orders cannot be returned.
+                if order.status != "Completed":
 
-    # Raise KeyError if no matching order is found.
-    raise KeyError("Order ID not found.")
+                    raise ValueError(
+                        "Cancelled orders cannot be returned."
+                    )
 
+                # Calculate how many units can still be returned.
+                remaining = order.remaining_quantity()
 
-def cancel_order_menu() -> None:
-    """
-    Collect order ID and cancel the order.
-    """
+                # Prevent returning more than the ordered quantity.
+                if quantity > remaining:
 
-    print("\n========== CANCEL ORDER ==========")
+                    raise ValueError(
+                        f"Only {remaining} units can be returned."
+                    )
 
-    try:
-
-        order_id = get_positive_integer(
-            "Enter Order ID: "
-        )
-
-        # Call cancel_order() to cancel and restore stock.
-        cancel_order(order_id)
-
-        print("Order cancelled successfully!")
-
-        print("Remaining product quantity restored.")
-
-    except (ValueError, KeyError) as error:
-
-        print("Error:", error)
-
-
-# ------------------------------------------------------------
-# RETURN ORDERED PRODUCT
-# ------------------------------------------------------------
-
-def return_product(
-    order_id: int,
-    quantity: int
-) -> int:
-    """
-    Return products from a completed order.
-
-    Restore stock only after successful validation.
-
-    Return the remaining returnable quantity.
-    """
-
-    # Return quantity must be positive.
-    if quantity <= 0:
-
-        raise ValueError(
-            "Return quantity must be greater than zero."
-        )
-
-    # Search for the order using its ID.
-    for order in order_history:
-
-        if order["order_id"] == order_id:
-
-            # Cancelled orders cannot be returned.
-            if order["status"] != "Completed":
-
-                raise ValueError(
-                    "Cancelled orders cannot be returned."
+                # Find the product in inventory.
+                product = self.products.find_product(
+                    order.product_code
                 )
 
-            # Calculate how many units can still be returned.
-            remaining = (
-                order["quantity"] -
-                order["returned_quantity"]
+                if product is None:
+
+                    raise KeyError("Product not found.")
+
+                # Update stock after all checks pass.
+                product.add_stock(quantity)
+
+                # Keep track of the total returned quantity.
+                return order.record_return(quantity)
+
+        raise KeyError("Order ID not found.")
+
+    def return_product_menu(self) -> None:
+        """
+        Collect return information.
+        """
+
+        print("\n========== RETURN ORDERED PRODUCT ==========")
+
+        try:
+
+            order_id = Validator.get_positive_integer(
+                "Enter Order ID: "
             )
 
-            # Prevent returning more than the ordered quantity.
-            if quantity > remaining:
-
-                raise ValueError(
-                    f"Only {remaining} units can be returned."
-                )
-
-            # Find the product in inventory.
-            product = find_product(
-                order["product_code"]
+            quantity = Validator.get_positive_integer(
+                "Enter Return Quantity: "
             )
 
-            if product is None:
-
-                raise KeyError("Product not found.")
-
-            # Update stock after all checks pass.
-            product["stock"] += quantity
-
-            # Keep track of the total returned quantity.
-            order["returned_quantity"] += quantity
-
-            # Mark order as Returned if all units are returned.
-            if order["returned_quantity"] == order["quantity"]:
-
-                order["status"] = "Returned"
-
-            # Return the remaining returnable quantity.
-            return (
-                order["quantity"] -
-                order["returned_quantity"]
+            # Process the return and get remaining quantity.
+            remaining = self.return_product(
+                order_id,
+                quantity
             )
 
-    raise KeyError("Order ID not found.")
+            print("\nProduct returned successfully!")
 
+            print("Remaining Returnable Quantity:", remaining)
 
-def return_product_menu() -> None:
-    """
-    Collect return information.
-    """
+        except (ValueError, KeyError) as error:
 
-    print("\n========== RETURN ORDERED PRODUCT ==========")
-
-    try:
-
-        order_id = get_positive_integer(
-            "Enter Order ID: "
-        )
-
-        quantity = get_positive_integer(
-            "Enter Return Quantity: "
-        )
-
-        # Process the return and get remaining quantity.
-        remaining = return_product(
-            order_id,
-            quantity
-        )
-
-        print("\nProduct returned successfully!")
-
-        print("Remaining Returnable Quantity:", remaining)
-
-    except (ValueError, KeyError) as error:
-
-        print("\nReturn Failed:", error)
+            print("\nReturn Failed:", error)

@@ -1,29 +1,29 @@
-# ============================================================
-# PRACTICE: GOOD, MISSING, AND DAMAGED FILES
-#
-# Run: python file_practice.py
-# ============================================================
-
-from storage import DATA_FOLDER, read_json_file
+from storage import DATA_FOLDER, Storage
 
 
-# 1. A good file
-products = read_json_file(DATA_FOLDER / "products.json", {})
+class FilePractice:
+    def run(self) -> None:
+        # 1. A good file
+        products = Storage.read_json_file(DATA_FOLDER / "products.json", {})
 
-print("Good file:", len(products), "products loaded")
-
-
-# 2. A missing file
-products = read_json_file(DATA_FOLDER / "missing.json", {})
-
-print("Missing file:", products)
+        print("Good file:", len(products), "products loaded")
 
 
-# 3. A file with invalid data
-try:
+        # 2. A missing file
+        products = Storage.read_json_file(DATA_FOLDER / "missing.json", {})
 
-    products = read_json_file(DATA_FOLDER / "broken_products.json", {})
+        print("Missing file:", products)
 
-except ValueError as error:
 
-    print("Damaged file:", error)
+        # 3. A file with invalid data
+        try:
+
+            products = Storage.read_json_file(DATA_FOLDER / "broken_products.json", {})
+
+        except ValueError as error:
+
+            print("Damaged file:", error)
+
+
+if __name__ == "__main__":
+    FilePractice().run()

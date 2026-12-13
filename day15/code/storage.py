@@ -1,156 +1,103 @@
-# ============================================================
-# STORAGE: SAVE AND LOAD DATA AS JSON FILES
-#
-# TOPICS:
-# 1. JSON files
-# 2. File paths with pathlib
-# 3. Reading and writing files with "with"
-# 4. Missing and damaged files
-# ============================================================
+"""JSON persistence: objects in memory, dictionaries on disk."""
 
-# Built-in modules
 import json
 from pathlib import Path
+from data import StoreData
+from products import Product
+from orders import Order
+from draft_orders import DraftOrder
 
-# The shared data that other modules use
-from data import inventory, order_history, draft_orders
-
-
-# ------------------------------------------------------------
-# FILE PATHS
-# ------------------------------------------------------------
-
-# The folder where this file is saved.
 PROJECT_FOLDER = Path(__file__).parent
-
-# The data folder and the two JSON files inside it.
 DATA_FOLDER = PROJECT_FOLDER / "data"
-
 PRODUCTS_FILE = DATA_FOLDER / "products.json"
-
 ORDERS_FILE = DATA_FOLDER / "orders.json"
-
 DRAFTS_FILE = DATA_FOLDER / "draft_orders.json"
 
 
-# ------------------------------------------------------------
-# READ A JSON FILE
-# ------------------------------------------------------------
+class Storage:
+    def __init__(self, data: StoreData, data_folder: Path = DATA_FOLDER):
+        self.data = data
+        self.data_folder = Path(data_folder)
+        self.products_file = self.data_folder / "products.json"
+        self.orders_file = self.data_folder / "orders.json"
+        self.drafts_file = self.data_folder / "draft_orders.json"
 
-def read_json_file(path: Path, empty_value):
-    """
-    Read data from a JSON file.
+    @staticmethod
+    def read_json_file(path: Path, empty_value):
+        """
+        Read data from a JSON file.
 
-    Missing file: return empty_value.
-    Damaged file: raise ValueError, so the file is not overwritten.
-    """
+        Missing file: return empty_value.
+        Damaged file: raise ValueError, so the file is not overwritten.
+        """
 
-    # The file does not exist yet.
-    if not path.exists():
+        # The file does not exist yet.
+        if not path.exists():
 
-        print(f"{path.name} not found. Starting with empty data.")
+            print(f"{path.name} not found. Starting with empty data.")
 
-        return empty_value
+            return empty_value
 
-    try:
+        try:
 
-        # "with" closes the file automatically.
-        with open(path, "r", encoding="utf-8") as file:
+            # "with" closes the file automatically.
+            with open(path, "r", encoding="utf-8") as file:
 
-            return json.load(file)
+                return json.load(file)
 
-    except json.JSONDecodeError:
+        except json.JSONDecodeError:
 
-        # The file exists, but it is not valid JSON.
-        raise ValueError(
-            f"{path.name} contains invalid data. Please fix or restore it."
-        )
+            # The file exists, but it is not valid JSON.
+            raise ValueError(
+                f"{path.name} contains invalid data. Please fix or restore it."
+            )
 
+    @staticmethod
+    def write_json_file(path: Path, data) -> None:
+        """
+        Save data to a JSON file safely.
+        """
 
-# ------------------------------------------------------------
-# WRITE A JSON FILE SAFELY
-# ------------------------------------------------------------
+        # Create the data folder if it does not exist.
+        path.parent.mkdir(exist_ok=True)
 
-def write_json_file(path: Path, data) -> None:
-    """
-    Save data to a JSON file safely.
-    """
+        # STEP 1: Write to a temporary file first.
+        temp_path = path.with_suffix(".tmp")
 
-    # Create the data folder if it does not exist.
-    path.parent.mkdir(exist_ok=True)
+        with open(temp_path, "w", encoding="utf-8") as file:
 
-    # STEP 1: Write to a temporary file first.
-    temp_path = path.with_suffix(".tmp")
+            json.dump(data, file, indent=4)
 
-    with open(temp_path, "w", encoding="utf-8") as file:
+        # STEP 2: Replace the real file only after writing finished.
+        temp_path.replace(path)
 
-        json.dump(data, file, indent=4)
+    def load_data(self) -> None:
+        # Read and convert everything before changing the shared data.
+        products = self.read_json_file(self.products_file, {})
+        orders = self.read_json_file(self.orders_file, [])
+        drafts = self.read_json_file(self.drafts_file, [])
+        try:
+            product_objects = {code: Product.from_dict(code, row) for code, row in products.items()}
+            order_objects = [Order.from_dict(row) for row in orders]
+            draft_objects = [DraftOrder.from_dict(row) for row in drafts]
+        except (AttributeError, KeyError, TypeError, ValueError, ArithmeticError) as error:
+            raise ValueError(f"Saved data has invalid records. Please fix or restore it: {error}") from error
+        self.data.inventory.clear()
+        self.data.inventory.update(product_objects)
+        self.data.order_history.clear()
+        self.data.order_history.extend(order_objects)
+        self.data.draft_orders.clear()
+        self.data.draft_orders.extend(draft_objects)
 
-    # STEP 2: Replace the real file only after writing finished.
-    temp_path.replace(path)
+    def save_data(self) -> None:
+        self.write_json_file(self.products_file, {code: product.to_dict() for code, product in self.data.inventory.items()})
+        self.write_json_file(self.orders_file, [order.to_dict() for order in self.data.order_history])
+        self.write_json_file(self.drafts_file, [order.to_dict() for order in self.data.draft_orders])
 
-
-# ------------------------------------------------------------
-# LOAD ALL DATA
-# ------------------------------------------------------------
-
-def load_data() -> None:
-    """
-    Load products, orders, and draft orders from the JSON files.
-    """
-
-    # Read ALL files first.
-    # If one file is damaged, nothing is changed.
-    products = read_json_file(PRODUCTS_FILE, {})
-
-    orders = read_json_file(ORDERS_FILE, [])
-
-    drafts = read_json_file(DRAFTS_FILE, [])
-
-    # Fill the shared inventory, order_history, and draft_orders.
-    # We use clear() and update()/extend() instead of "=",
-    # because other modules share these same objects.
-    inventory.clear()
-
-    inventory.update(products)
-
-    order_history.clear()
-
-    order_history.extend(orders)
-
-    draft_orders.clear()
-
-    draft_orders.extend(drafts)
-
-
-# ------------------------------------------------------------
-# SAVE ALL DATA
-# ------------------------------------------------------------
-
-def save_data() -> None:
-    """
-    Save products, orders, and draft orders to the JSON files.
-    """
-
-    write_json_file(PRODUCTS_FILE, inventory)
-
-    write_json_file(ORDERS_FILE, order_history)
-
-    write_json_file(DRAFTS_FILE, draft_orders)
-
-
-# ------------------------------------------------------------
-# RUN THIS FILE DIRECTLY TO TEST IT
-# ------------------------------------------------------------
-
-# This runs only with: python storage.py
 
 if __name__ == "__main__":
-
-    load_data()
-
-    print("Products loaded:", len(inventory))
-
-    print("Orders loaded:", len(order_history))
-
-    print("Draft orders loaded:", len(draft_orders))
+    data = StoreData()
+    Storage(data).load_data()
+    print("Products loaded:", len(data.inventory))
+    print("Orders loaded:", len(data.order_history))
+    print("Draft orders loaded:", len(data.draft_orders))

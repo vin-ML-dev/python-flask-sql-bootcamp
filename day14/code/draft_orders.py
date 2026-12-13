@@ -1,214 +1,151 @@
-# ============================================================
-# DRAFT ORDERS: ORDERS THAT ARE NOT YET CONFIRMED
-#
-# TOPICS:
-# 1. Dates and times with datetime
-# 2. Exact money with Decimal (to_money helper)
-# 3. Positive whole-number quantities
-# 4. Saving each item's price when it is added
-#
-# Day 13: each item is now created with the OrderItem class.
-# ============================================================
+"""Draft orders keep OrderItem objects until they are saved to JSON."""
 
-# Built-in modules: dates and times, and exact decimal numbers
 from datetime import datetime
 from decimal import Decimal
-
-# Our own modules
-from data import draft_orders
-from money import to_money
+from data import StoreData
+from money import Money
 from order_item import OrderItem
-from products import find_product
-from validation import get_integer
+from products import ProductManager
+from validation import Validator
 
 
-# ------------------------------------------------------------
-# CREATE A DRAFT ORDER
-# ------------------------------------------------------------
+class DraftOrder:
+    def __init__(self, order_id: str, created_at: str | None = None, status: str = "Draft"):
+        self.order_id = order_id
+        self.created_at = created_at if created_at is not None else datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        self.status = status
+        self.items = []
 
-def create_draft_order() -> dict:
-    """
-    Create a new, empty draft order with the current date and time.
-    """
+    def add_item(self, item: OrderItem) -> None:
+        self.items.append(item)
 
-    # Draft IDs start with "D" so they are different from confirmed order IDs.
-    order_id = f"D{1001 + len(draft_orders)}"
+    def calculate_order_total(self) -> Decimal:
+        total = Money.to_money(0)
+        for item in self.items:
+            total += item.line_total()
+        return total
 
-    order = {
+    def to_dict(self) -> dict:
+        return {"order_id": self.order_id, "created_at": self.created_at,
+                "status": self.status, "items": [item.to_dict() for item in self.items],
+                "total": str(self.calculate_order_total())}
 
-        "order_id": order_id,
+    @classmethod
+    def from_dict(cls, data: dict):
+        order = cls(data["order_id"], data["created_at"], data["status"])
+        for item in data["items"]:
+            order.add_item(OrderItem.from_dict(item))
+        return order
 
-        # Save the date and time, year first, so it sorts correctly.
-        "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
 
-        "status": "Draft",
+class DraftOrderManager:
+    def __init__(self, data: StoreData, products: ProductManager):
+        self.data = data
+        self.products = products
 
-        # A list of products in this order.
-        "items": [],
+    def create_draft_order(self) -> DraftOrder:
+        order = DraftOrder(f"D{1001 + len(self.data.draft_orders)}")
+        self.data.draft_orders.append(order)
+        return order
 
-        # Money is saved as text, because JSON cannot store Decimal.
-        "total": "0.00"
+    def add_item_to_draft(self, order: DraftOrder, code: str, quantity: int) -> OrderItem:
+        product = self.products.find_product(code)
+        if product is None:
+            raise KeyError("Product not found.")
+        # Copy the price now; later changes to the Product do not affect it.
+        item = OrderItem(code, product.name, product.price, quantity)
+        order.add_item(item)
+        return item
 
-    }
+    def calculate_order_total(self, order: DraftOrder) -> Decimal:
+        return order.calculate_order_total()
 
-    draft_orders.append(order)
+    def draft_order_menu(self) -> None:
+        """
+        Create a draft order and add several products to it.
+        """
 
-    return order
+        print("\n========== CREATE DRAFT ORDER ==========")
 
+        order = self.create_draft_order()
 
-# ------------------------------------------------------------
-# ADD A PRODUCT TO A DRAFT ORDER
-# ------------------------------------------------------------
+        # Show the date and time in a format that people read easily.
+        created = datetime.now().strftime("%d-%m-%Y %I:%M %p")
 
-def add_item_to_draft(
-    order: dict,
-    code: str,
-    quantity: int
-) -> dict:
-    """
-    Add a product to a draft order.
+        print(f"Draft order {order.order_id} created on {created}")
 
-    The product's price is COPIED into the order now,
-    so later catalog price changes do not change this order.
-    """
+        print("Press Enter without a product code to finish.")
 
-    # STEP 1: Find the product.
-    product = find_product(code)
+        while True:
 
-    if product is None:
+            code = input("\nProduct Code: ").strip()
 
-        raise KeyError("Product not found.")
+            # An empty product code means "finished".
+            if code == "":
 
-    # STEP 2: Create an OrderItem object.
-    # The class checks the quantity and copies the current price.
-    order_item = OrderItem(
-        code,
-        product["name"],
-        product["price"],
-        quantity
-    )
+                break
 
-    # STEP 3: Turn the object into a dictionary, ready to save in JSON.
-    item = order_item.to_dict()
+            # Check the product first, before asking for the quantity.
+            if self.products.find_product(code) is None:
 
-    # STEP 4: Add the item and update the order total.
-    order["items"].append(item)
+                print("Error: Product not found.")
 
-    order["total"] = str(calculate_order_total(order))
+                continue
 
-    return item
+            try:
 
+                quantity = Validator.get_integer("Quantity: ")
 
-# ------------------------------------------------------------
-# CALCULATE THE ORDER TOTAL
-# ------------------------------------------------------------
+                item = self.add_item_to_draft(order, code, quantity)
 
-def calculate_order_total(order: dict) -> Decimal:
-    """
-    Add up the line totals of all items, using Decimal.
-    """
+                print(
+                    f"Added: {item.quantity} x {item.name} "
+                    f"@ Rs {item.unit_price} = Rs {item.line_total()}"
+                )
 
-    total = to_money(0)
+            except (ValueError, KeyError) as error:
 
-    for item in order["items"]:
+                print("Error:", error)
 
-        # Turn the saved text back into an exact Decimal.
-        total = total + to_money(item["line_total"])
+        # Do not keep an empty draft.
+        if not order.items:
 
-    return total
+            self.data.draft_orders.remove(order)
 
+            print("\nNo products added. Draft order removed.")
 
-# ------------------------------------------------------------
-# MENUS
-# ------------------------------------------------------------
+            return
 
-def draft_order_menu() -> None:
-    """
-    Create a draft order and add several products to it.
-    """
+        print(f"\nOrder Total: Rs {order.calculate_order_total()}")
 
-    print("\n========== CREATE DRAFT ORDER ==========")
+        print("Draft order saved.")
 
-    order = create_draft_order()
+    def view_draft_orders_menu(self) -> None:
+        """
+        Show all draft orders with their saved prices.
+        """
 
-    # Show the date and time in a format that people read easily.
-    created = datetime.now().strftime("%d-%m-%Y %I:%M %p")
+        print("\n========== DRAFT ORDERS ==========")
 
-    print(f"Draft order {order['order_id']} created on {created}")
+        if not self.data.draft_orders:
 
-    print("Press Enter without a product code to finish.")
+            print("No draft orders.")
 
-    while True:
+            return
 
-        code = input("\nProduct Code: ").strip()
+        for order in self.data.draft_orders:
 
-        # An empty product code means "finished".
-        if code == "":
+            print(f"\nOrder ID: {order.order_id}")
 
-            break
+            print("Created:", order.created_at)
 
-        # Check the product first, before asking for the quantity.
-        if find_product(code) is None:
+            print("Status:", order.status)
 
-            print("Error: Product not found.")
+            for item in order.items:
 
-            continue
+                print(
+                    f"  {item.quantity} x {item.name} "
+                    f"@ Rs {item.unit_price} = Rs {item.line_total()}"
+                )
 
-        try:
-
-            quantity = get_integer("Quantity: ")
-
-            item = add_item_to_draft(order, code, quantity)
-
-            print(
-                f"Added: {item['quantity']} x {item['name']} "
-                f"@ Rs {item['unit_price']} = Rs {item['line_total']}"
-            )
-
-        except (ValueError, KeyError) as error:
-
-            print("Error:", error)
-
-    # Do not keep an empty draft.
-    if not order["items"]:
-
-        draft_orders.remove(order)
-
-        print("\nNo products added. Draft order removed.")
-
-        return
-
-    print(f"\nOrder Total: Rs {order['total']}")
-
-    print("Draft order saved.")
-
-
-def view_draft_orders_menu() -> None:
-    """
-    Show all draft orders with their saved prices.
-    """
-
-    print("\n========== DRAFT ORDERS ==========")
-
-    if not draft_orders:
-
-        print("No draft orders.")
-
-        return
-
-    for order in draft_orders:
-
-        print(f"\nOrder ID: {order['order_id']}")
-
-        print("Created:", order["created_at"])
-
-        print("Status:", order["status"])
-
-        for item in order["items"]:
-
-            print(
-                f"  {item['quantity']} x {item['name']} "
-                f"@ Rs {item['unit_price']} = Rs {item['line_total']}"
-            )
-
-        print(f"Total: Rs {order['total']}")
+            print(f"Total: Rs {order.calculate_order_total()}")

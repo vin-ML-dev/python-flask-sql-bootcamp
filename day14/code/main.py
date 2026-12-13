@@ -1,212 +1,191 @@
-# ============================================================
-# DAY 14: INVENTORY AND ORDER MANAGEMENT SYSTEM
-#
-# TOPICS:
-# 1. Writing tests with pytest
-# 2. Assertions: expected vs actual results
-# 3. Normal inputs, invalid inputs, and limit values
-# 4. Fixtures and temporary files
-#
-# Tests are in the tests folder. Run them with: pytest -v
-# The menu is the same as Day 13.
-#
-# This is the STARTING FILE. Run: python main.py
-# ============================================================
+"""
+Day 14: class-based Inventory and Order Management System.
+
+TOPICS:
+1. Writing tests with pytest
+2. Assertions: expected vs actual results
+3. Normal inputs, invalid inputs, and limit values
+4. Fixtures and temporary files
+
+Tests are in the tests folder. Run them with: pytest -v
+The menu is the same as Day 13.
+"""
+
+from pathlib import Path
+from data import StoreData
+from products import ProductManager
+from orders import OrderManager
+from draft_orders import DraftOrderManager
+from reports import SalesReport
+from storage import Storage, DATA_FOLDER
+from csv_files import CsvFiles
 
 
-# ------------------------------------------------------------
-# IMPORT FUNCTIONS FROM OUR OWN MODULES
-# ------------------------------------------------------------
+class InventoryApp:
+    """Connect the objects and run the same 16-option menu."""
 
-from products import (
-    display_products,
-    search_product_menu,
-    add_product_menu,
-    update_product_menu,
-    delete_product_menu,
-    add_stock_menu
-)
+    def __init__(self, data_folder: Path = DATA_FOLDER):
+        self.data = StoreData()
+        self.products = ProductManager(self.data)
+        self.orders = OrderManager(self.data, self.products)
+        self.drafts = DraftOrderManager(self.data, self.products)
+        self.reports = SalesReport(self.data)
+        self.storage = Storage(self.data, data_folder)
+        self.csv_files = CsvFiles(self.data, data_folder)
 
-from orders import (
-    order_menu,
-    order_history_menu,
-    cancel_order_menu,
-    return_product_menu
-)
+    def run(self) -> None:
+        """
+        Run the inventory and order management system.
+        """
 
-from reports import sales_report_menu
-
-from storage import load_data, save_data
-
-from csv_files import import_products_menu, export_report_menu
-
-from draft_orders import draft_order_menu, view_draft_orders_menu
-
-
-# ------------------------------------------------------------
-# MAIN MENU
-# ------------------------------------------------------------
-
-def main() -> None:
-    """
-    Run the inventory and order management system.
-    """
-
-    # Load products and orders from the JSON files.
-    try:
-
-        load_data()
-
-    except ValueError as error:
-
-        # Stop the program, so the damaged file is not overwritten.
-        print("Error:", error)
-
-        print("The program has stopped. Your data file was not changed.")
-
-        return
-
-    # Keep showing the menu until the user chooses Exit.
-    while True:
-
-        print("\n==========================================")
-
-        print(" INVENTORY AND ORDER MANAGEMENT SYSTEM ")
-
-        print("==========================================")
-
-        print("1. Display All Products")
-
-        print("2. Search Product")
-
-        print("3. Add New Product")
-
-        print("4. Update Product Details")
-
-        print("5. Place Customer Order")
-
-        print("6. View Order History")
-
-        print("7. Cancel Customer Order")
-
-        print("8. Return Ordered Product")
-
-        print("9. Delete Product")
-
-        print("10. Generate Sales Report")
-
-        print("11. Add Stock")
-
-        print("12. Import Products (CSV)")
-
-        print("13. Export Low-Stock Report (CSV)")
-
-        print("14. Create Draft Order")
-
-        print("15. View Draft Orders")
-
-        print("16. Exit")
-
-        print("==========================================")
-
+        # Load products and orders from the JSON files.
         try:
 
-            choice = input(
-                "Enter your choice: "
-            ).strip()
+            self.storage.load_data()
 
-            # Run the function matching the user's choice.
+        except ValueError as error:
 
-            if choice == "1":
+            # Stop the program, so the damaged file is not overwritten.
+            print("Error:", error)
 
-                display_products()
+            print("The program has stopped. Your data file was not changed.")
 
-            elif choice == "2":
+            return
 
-                search_product_menu()
+        # Keep showing the menu until the user chooses Exit.
+        while True:
 
-            elif choice == "3":
+            print("\n==========================================")
 
-                add_product_menu()
+            print(" INVENTORY AND ORDER MANAGEMENT SYSTEM ")
 
-            elif choice == "4":
+            print("==========================================")
 
-                update_product_menu()
+            print("1. Display All Products")
 
-            elif choice == "5":
+            print("2. Search Product")
 
-                order_menu()
+            print("3. Add New Product")
 
-            elif choice == "6":
+            print("4. Update Product Details")
 
-                order_history_menu()
+            print("5. Place Customer Order")
 
-            elif choice == "7":
+            print("6. View Order History")
 
-                cancel_order_menu()
+            print("7. Cancel Customer Order")
 
-            elif choice == "8":
+            print("8. Return Ordered Product")
 
-                return_product_menu()
+            print("9. Delete Product")
 
-            elif choice == "9":
+            print("10. Generate Sales Report")
 
-                delete_product_menu()
+            print("11. Add Stock")
 
-            elif choice == "10":
+            print("12. Import Products (CSV)")
 
-                sales_report_menu()
+            print("13. Export Low-Stock Report (CSV)")
 
-            elif choice == "11":
+            print("14. Create Draft Order")
 
-                add_stock_menu()
+            print("15. View Draft Orders")
 
-            elif choice == "12":
+            print("16. Exit")
 
-                import_products_menu()
+            print("==========================================")
 
-            elif choice == "13":
+            try:
 
-                export_report_menu()
+                choice = input(
+                    "Enter your choice: "
+                ).strip()
 
-            elif choice == "14":
+                # Run the method matching the user's choice.
 
-                draft_order_menu()
+                if choice == "1":
 
-            elif choice == "15":
+                    self.products.display_products()
 
-                view_draft_orders_menu()
+                elif choice == "2":
 
-            elif choice == "16":
+                    self.products.search_product_menu()
 
-                print("\nThank you for using the system!")
+                elif choice == "3":
 
-                break  # Stop the menu loop.
+                    self.products.add_product_menu()
 
-            else:
+                elif choice == "4":
 
-                print("\nInvalid menu choice.")
+                    self.products.update_product_menu()
 
-            # Save to the files after any option that can change data.
-            if choice in ["3", "4", "5", "7", "8", "9", "11", "12", "14"]:
+                elif choice == "5":
 
-                save_data()
+                    self.orders.order_menu()
 
-        except Exception as error:
+                elif choice == "6":
 
-            # Catch unexpected errors so the application
-            # does not immediately stop.
-            # Useful for debugging unexpected problems.
+                    self.orders.order_history_menu()
 
-            print("\nUnexpected application error:", error)
+                elif choice == "7":
 
+                    self.orders.cancel_order_menu()
 
-# ------------------------------------------------------------
-# START APPLICATION
-# ------------------------------------------------------------
+                elif choice == "8":
 
-# Run main() only when this file is executed directly.
+                    self.orders.return_product_menu()
+
+                elif choice == "9":
+
+                    self.products.delete_product_menu()
+
+                elif choice == "10":
+
+                    self.reports.sales_report_menu()
+
+                elif choice == "11":
+
+                    self.products.add_stock_menu()
+
+                elif choice == "12":
+
+                    self.csv_files.import_products_menu()
+
+                elif choice == "13":
+
+                    self.csv_files.export_report_menu()
+
+                elif choice == "14":
+
+                    self.drafts.draft_order_menu()
+
+                elif choice == "15":
+
+                    self.drafts.view_draft_orders_menu()
+
+                elif choice == "16":
+
+                    print("\nThank you for using the system!")
+
+                    break  # Stop the menu loop.
+
+                else:
+
+                    print("\nInvalid menu choice.")
+
+                # Save to the files after any option that can change data.
+                if choice in ["3", "4", "5", "7", "8", "9", "11", "12", "14"]:
+
+                    self.storage.save_data()
+
+            except Exception as error:
+
+                # Catch unexpected errors so the application
+                # does not immediately stop.
+                # Useful for debugging unexpected problems.
+
+                print("\nUnexpected application error:", error)
+
 
 if __name__ == "__main__":
-
-    main()
+    InventoryApp().run()

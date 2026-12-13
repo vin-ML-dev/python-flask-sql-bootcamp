@@ -1,96 +1,94 @@
-# ============================================================
-# SUMMARIES: SAVE A READABLE ORDER SUMMARY FILE
-#
-# JSON files are for the program.
-# A summary text file is for people (to print or send).
-# ============================================================
+"""
+Day 15: save a readable order summary file.
 
-# Built-in module for file paths
+JSON files are for the program.
+A summary text file is for people (to print or send).
+"""
+
 from pathlib import Path
 
-# Our own modules
-from draft_orders import format_item, get_draft_order
+from draft_orders import DraftOrder, DraftOrderManager
 from storage import DATA_FOLDER
 
 
-# The folder for summary files: data/summaries
-SUMMARY_FOLDER = DATA_FOLDER / "summaries"
+class OrderSummary:
+    """Build and save summary files for draft orders."""
 
+    def __init__(self, drafts: DraftOrderManager, data_folder: Path = DATA_FOLDER):
+        self.drafts = drafts
 
-# ------------------------------------------------------------
-# BUILD THE SUMMARY TEXT (LOGIC: NO INPUT, NO PRINT)
-# ------------------------------------------------------------
+        # The folder for summary files: data/summaries
+        self.summary_folder = Path(data_folder) / "summaries"
 
-def build_summary_text(order: dict) -> str:
-    """
-    Return the order summary as text.
-    """
+    # ------------------------------------------------------------
+    # LOGIC: NO INPUT, NO PRINT
+    # ------------------------------------------------------------
 
-    lines = [
-        "ORDER SUMMARY",
-        f"Order ID: {order['order_id']}",
-        f"Created: {order['created_at']}",
-        f"Status: {order['status']}",
-        ""
-    ]
+    @staticmethod
+    def build_summary_text(order: DraftOrder) -> str:
+        """
+        Return the order summary as text.
+        """
 
-    for item in order["items"]:
+        lines = [
+            "ORDER SUMMARY",
+            f"Order ID: {order.order_id}",
+            f"Created: {order.created_at}",
+            f"Status: {order.status}",
+            ""
+        ]
 
-        lines.append(format_item(item))
+        for item in order.items:
 
-    lines.append("")
+            lines.append(item.format_line())
 
-    lines.append(f"Total: Rs {order['total']}")
+        lines.append("")
 
-    # Join the lines with a new line between them.
-    return "\n".join(lines) + "\n"
+        lines.append(f"Total: Rs {order.calculate_order_total()}")
 
+        # Join the lines with a new line between them.
+        return "\n".join(lines) + "\n"
 
-# ------------------------------------------------------------
-# SAVE THE SUMMARY FILE (LOGIC: NO INPUT, NO PRINT)
-# ------------------------------------------------------------
+    def save_order_summary(self, order: DraftOrder) -> Path:
+        """
+        Save the order summary to a text file, like data/summaries/D1001.txt.
+        Return the path of the file.
+        """
 
-def save_order_summary(order: dict, folder: Path = SUMMARY_FOLDER) -> Path:
-    """
-    Save the order summary to a text file, like data/summaries/D1001.txt.
-    Return the path of the file.
-    """
+        # Create the folder if it does not exist.
+        self.summary_folder.mkdir(parents=True, exist_ok=True)
 
-    # Create the folder if it does not exist.
-    folder.mkdir(parents=True, exist_ok=True)
+        path = self.summary_folder / f"{order.order_id}.txt"
 
-    path = folder / f"{order['order_id']}.txt"
+        with open(path, "w", encoding="utf-8") as file:
 
-    with open(path, "w", encoding="utf-8") as file:
+            file.write(self.build_summary_text(order))
 
-        file.write(build_summary_text(order))
+        return path
 
-    return path
+    # ------------------------------------------------------------
+    # MENU: ASKS THE USER AND SHOWS THE RESULT
+    # ------------------------------------------------------------
 
+    def save_summary_menu(self) -> None:
+        """
+        Ask for a draft order ID and save its summary file.
+        """
 
-# ------------------------------------------------------------
-# MENU (ASKS THE USER AND SHOWS THE RESULT)
-# ------------------------------------------------------------
+        print("\n========== SAVE ORDER SUMMARY ==========")
 
-def save_summary_menu() -> None:
-    """
-    Ask for a draft order ID and save its summary file.
-    """
+        try:
 
-    print("\n========== SAVE ORDER SUMMARY ==========")
+            order_id = input("Draft Order ID (for example D1001): ")
 
-    try:
+            order = self.drafts.get_draft_order(order_id)
 
-        order_id = input("Draft Order ID (for example D1001): ")
+            path = self.save_order_summary(order)
 
-        order = get_draft_order(order_id)
+            print(self.build_summary_text(order))
 
-        path = save_order_summary(order)
+            print(f"Summary saved: data/summaries/{path.name}")
 
-        print(build_summary_text(order))
+        except ValueError as error:
 
-        print(f"Summary saved: data/summaries/{path.name}")
-
-    except ValueError as error:
-
-        print("Error:", error)
+            print("Error:", error)

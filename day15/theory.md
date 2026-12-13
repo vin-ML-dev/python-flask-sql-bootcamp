@@ -34,37 +34,53 @@ Today, we will:
 ### The Complete Workflow
 
 ```
- 1. LOAD          2. PREPARE              3. SAVE
- products.json ──► draft order ──────────► order summary file
- (storage.py)      (draft_orders.py)        (data/summaries/D1001.txt)
-                   uses: products.py,
-                         order_item.py,
-                         money.py
+ 1. LOAD               2. PREPARE                    3. SAVE
+ products.json ──────► draft order ────────────────► order summary file
+ Storage.load_data()   DraftOrderManager             OrderSummary
+                       + OrderItem objects           (data/summaries/D1001.txt)
 ```
 
-| Step | What happens | Module |
+| Step | What happens | Class (file) |
 |---|---|---|
-| **1. Load** | Products, orders, and drafts are loaded from JSON files | `storage.py` |
-| **2. Prepare** | Create a draft order and add products | `draft_orders.py`, `order_item.py` |
-| **3. Save** | Save the order to JSON **and** write a readable **summary** file | `storage.py`, `draft_orders.py` |
+| **1. Load** | Products, orders, and drafts are loaded from JSON files and turned into objects | `Storage` (`storage.py`) |
+| **2. Prepare** | Create a draft order and add products | `DraftOrderManager` (`draft_orders.py`), `OrderItem` (`order_item.py`) |
+| **3. Save** | Save the order to JSON **and** write a readable **summary** file | `Storage` (`storage.py`), `OrderSummary` (`summaries.py`) |
 
-### How Our Modules Connect
+### How Our Objects Connect
 
 ```
-                     main.py  (menu: the only file we run)
-                        │
-   ┌──────────┬─────────┼──────────┬────────────┬───────────┐
-   ▼          ▼         ▼          ▼            ▼           ▼
-products   orders   draft_orders  reports   csv_files   storage
-   │          │         │                                   │
-   └──────────┴────┬────┴──── order_item ── money            │
-                   ▼                                        ▼
-              validation                              data/*.json
-                   ▲
-                   └── data.py (shared inventory, orders, drafts)
+ InventoryApp  (main.py: the menu, the only file we run)
+   │
+   ├── StoreData  (shared by every manager)
+   │     ├── inventory:      product code → Product
+   │     ├── order_history:  list of Order
+   │     └── draft_orders:   list of DraftOrder ── items: list of OrderItem
+   │
+   ├── ProductManager ── Validator, Money
+   ├── OrderManager
+   ├── DraftOrderManager
+   ├── SalesReport
+   ├── Storage ───────────► data/*.json
+   ├── CsvFiles ──────────► data/*.csv
+   └── OrderSummary (NEW) ► data/summaries/*.txt
 ```
 
-> Each module has **one job**. `main.py` only **connects** them through the menu.
+> `InventoryApp` creates **one** `StoreData` object and gives it to every manager, so they all work with the **same** products and orders.
+> Each class has **one job**. `InventoryApp` only **connects** them through the menu.
+
+### Connect the New Class in `InventoryApp`
+
+```python
+class InventoryApp:
+    def __init__(self, data_folder: Path = DATA_FOLDER):
+        self.data = StoreData()
+        self.products = ProductManager(self.data)
+        self.drafts = DraftOrderManager(self.data, self.products)
+        ...
+        self.summaries = OrderSummary(self.drafts, data_folder)    # NEW
+```
+
+The menu gets a new option: **16. Save Order Summary** (Exit becomes **17**).
 
 ### An Order Summary File
 
@@ -89,58 +105,67 @@ Total: Rs 1600.00
 
 ## 3. Keep Menu Code Separate from Calculations and Data Checks
 
-Our code has **two kinds** of functions:
+Our classes have **two kinds** of methods:
 
 | Kind | What it does | Uses `input()` / `print()`? | Example |
 |---|---|---|---|
-| **Menu function** | Talks to the user | ✅ Yes | `add_stock_menu()` |
-| **Logic function** | Calculates, checks, and changes data | ❌ No | `add_stock(code, quantity)` |
+| **Menu method** | Talks to the user | ✅ Yes | `ProductManager.add_stock_menu()` |
+| **Logic method** | Calculates, checks, and changes data | ❌ No | `ProductManager.add_stock(code, quantity)` |
 
 ### Mixed (Hard to Test and Reuse) ❌
 
 ```python
-def add_stock_menu():
-    code = input("Product Code: ")
-    quantity = int(input("Quantity: "))
-    product = inventory.get(code)
-    if quantity <= 0:
-        print("Error!")
-    else:
-        product["stock"] += quantity
-        print("Done")
+    def add_stock_menu(self):
+        code = input("Product Code: ")
+        quantity = int(input("Quantity: "))
+        product = self.data.inventory.get(code)
+        if quantity <= 0:
+            print("Error!")
+        else:
+            product.stock += quantity
+            print("Done")
 ```
 
 ### Separate (Easy to Test and Reuse) ✅
 
 ```python
-def add_stock(code: str, quantity: int) -> int:
-    """Logic: check and change data. No input, no print."""
-    product = get_product(code)
-    check_order_quantity(quantity)
-    product["stock"] += quantity
-    return product["stock"]
+class ProductManager:
+    ...
 
+    def add_stock(self, code: str, quantity: int) -> int:
+        """Logic: check and change data. No input, no print."""
+        product = self.get_product(code)
+        Validator.check_order_quantity(quantity)
+        return product.add_stock(quantity)
 
-def add_stock_menu() -> None:
-    """Menu: ask the user, call the logic, show the result."""
-    try:
-        code = input("Product Code: ")
-        quantity = get_positive_integer("Quantity Received: ")
-        new_stock = add_stock(code, quantity)
-        print("New Stock:", new_stock)
-    except ValueError as error:
-        print("Error:", error)
+    def add_stock_menu(self) -> None:
+        """Menu: ask the user, call the logic, show the result."""
+        try:
+            code = input("Product Code: ")
+            quantity = Validator.get_positive_integer("Quantity Received: ")
+            new_stock = self.add_stock(code, quantity)
+            print("New Stock:", new_stock)
+        except ValueError as error:
+            print("Error:", error)
 ```
 
 ### Why Separate?
 
 | Reason | Explanation |
 |---|---|
-| **Testing** | A test can call `add_stock("PR102", 5)` directly. It cannot type into `input()`. |
+| **Testing** | A test can call `app.products.add_stock("PR102", 5)` directly. It cannot type into `input()`. |
 | **Reuse** | On **Day 23**, our **Flask** website will call the **same** `add_stock()`, with a web form instead of `input()`. |
-| **Easy to read** | Each function does **one** job. |
+| **Easy to read** | Each method does **one** job. |
 
-> **Rule:** `input()` and `print()` belong **only** in menu functions.
+### The New `OrderSummary` Class Follows the Same Rule
+
+| Method | Kind |
+|---|---|
+| `build_summary_text(order)` | **Logic**: returns the summary as text |
+| `save_order_summary(order)` | **Logic**: writes the file, returns its path |
+| `save_summary_menu()` | **Menu**: asks for the order ID, calls the logic, prints the result |
+
+> **Rule:** `input()` and `print()` belong **only** in menu methods.
 
 ---
 
@@ -155,42 +180,88 @@ Code is read **many more times** than it is written. A good name **explains itse
 | `d` | `draft_order` | Says what it holds |
 | `x` | `quantity` | Says what it means |
 | `calc()` | `calculate_order_total()` | Says what it does |
-| `check_quantity()` | `check_stock()` | We have **two** checks; the name should say this one checks **stock** |
+| `Validator.check_quantity()` | `Validator.check_stock()` | We have **two** checks; the name should say this one checks **stock** |
 
-> In our project, `check_quantity()` (is there enough **stock**?) and `check_order_quantity()` (is the quantity **positive**?) sound almost the same.
+> In our `Validator` class, `check_quantity()` (is there enough **stock**?) and `check_order_quantity()` (is the quantity **positive**?) sound almost the same.
 > Renaming `check_quantity()` to **`check_stock()`** removes the confusion.
 
-### Repeated Code
+```python
+class Validator:
+    ...
+
+    @staticmethod
+    def check_stock(product: "Product", quantity: int) -> None:     # renamed
+        ...
+```
+
+> After renaming, update **every place** that uses it: `OrderManager.place_order()` and the tests.
+
+### Repeated Code (1): Finding a Product
 
 If the **same code** appears in **many places**, a bug must be fixed **many times**. ❌
 
-**Before:** this appears in `place_order`, `update_product`, `add_stock`, and `add_item_to_draft`:
+**Before:** this appears in `place_order`, `update_product`, `delete_product`, `add_stock`, and `add_item_to_draft`:
 
 ```python
-product = find_product(code)
+product = self.products.find_product(code)
 
 if product is None:
     raise KeyError("Product not found.")
 ```
 
-**After:** write it **once**, as a function:
+**After:** write it **once**, as a method of `ProductManager`:
 
 ```python
-def get_product(code: str) -> dict:
-    """Return the product for a code. Raise ValueError if it is not found."""
-    product = find_product(code)
+class ProductManager:
+    ...
 
-    if product is None:
-        raise ValueError("Product not found.")
+    def get_product(self, code: str) -> Product:
+        """Return the product for a code. Raise ValueError if it is not found."""
+        product = self.find_product(code)
 
-    return product
+        if product is None:
+            raise ValueError("Product not found.")
+
+        return product
 ```
 
 Now each place uses **one line**:
 
 ```python
-product = get_product(code)
+product = self.products.get_product(code)
 ```
+
+> Bonus: the error message now shows as `Product not found.` instead of `'Product not found.'`.
+> Python always shows a `KeyError` message **inside quotes**; a `ValueError` message has no quotes.
+
+### Repeated Code (2): Showing a Product or an Item as Text
+
+The same `print(f"... | {product.name} | Rs {product.price} ...")` code was written in **two** menu methods.
+The same item line (`2 x Mouse @ Rs 500.00 = Rs 1000.00`) was written in **two** draft menus, and the summary needs it **again**.
+
+**After:** each class gets a **method** that returns its line of text:
+
+```python
+class Product:
+    ...
+
+    def format_line(self) -> str:
+        return f"{self.code} | {self.name} | Rs {self.price} | Stock: {self.stock} | {self.category}"
+
+
+class OrderItem:
+    ...
+
+    def format_line(self) -> str:
+        return f"{self.quantity} x {self.name} @ Rs {self.unit_price} = Rs {self.line_total()}"
+```
+
+```python
+print(product.format_line())     # PR102 | Mouse | Rs 500 | Stock: 50 | Accessories
+print(item.format_line())        # 2 x Mouse @ Rs 500.00 = Rs 1000.00
+```
+
+> The **object** knows how to describe **itself**. That's the idea of classes: data **and** actions together.
 
 > This rule is called **DRY: Don't Repeat Yourself**.
 
@@ -218,11 +289,16 @@ git status
 ```
 On branch main
 Changes not staged for commit:
+        modified:   draft_orders.py
+        modified:   main.py
+        modified:   order_item.py
+        modified:   orders.py
         modified:   products.py
         modified:   validation.py
 
 Untracked files:
         summaries.py
+        tests/test_summaries.py
 ```
 
 | Word | Meaning |
@@ -238,8 +314,12 @@ git diff
 ```
 
 ```diff
--def check_quantity(product: dict, quantity: int) -> None:
-+def check_stock(product: dict, quantity: int) -> None:
+     @staticmethod
+-    def check_quantity(
++    def check_stock(
+         product: "Product",
+         quantity: int
+     ) -> None:
 ```
 
 | Symbol | Meaning |
@@ -279,6 +359,9 @@ A **pull request (PR)** is a **request on GitHub** to **merge** a branch into `m
 Others can **review** the change, **comment**, and **approve** it before it is merged.
 
 ### Step by Step
+
+Our example improvement: show **(Low stock)**, **(In stock)**, or **(Out of stock)** in the product list, with a new `Product.stock_status()` method.
+The full code for this change is in **`branch_demo.md`**.
 
 **1. Create a new branch and switch to it**
 ```bash
@@ -333,8 +416,11 @@ git pull
 |---|---|
 | **Workflow** | The steps from start to finish: load → prepare → save |
 | **Order summary** | A readable text file about one order |
-| **Menu function** | A function that talks to the user with `input()` and `print()` |
-| **Logic function** | A function that calculates, checks, or changes data; no `input()` or `print()` |
+| **Menu method** | A method that talks to the user with `input()` and `print()` |
+| **Logic method** | A method that calculates, checks, or changes data; no `input()` or `print()` |
+| **`OrderSummary`** | Our new class that builds and saves order summary files |
+| **`get_product()`** | `ProductManager` method: find a product or raise `ValueError` |
+| **`format_line()`** | `Product` and `OrderItem` method: return the object as one line of text |
 | **DRY** | Don't Repeat Yourself: write code once, reuse it |
 | **Refactoring** | Improving code without changing what it does |
 | **`git status`** | Shows which files changed |
@@ -353,8 +439,10 @@ git pull
    - **Prepare** a draft order with several products
    - **Save** its **summary** file
 2. **Clean up** the code:
-   - Rename `check_quantity()` to **`check_stock()`**
-   - Replace repeated "find or error" code with **`get_product()`**
+   - Rename `Validator.check_quantity()` to **`Validator.check_stock()`**
+   - Replace repeated "find or error" code with **`ProductManager.get_product()`**
+   - Replace repeated print code with **`Product.format_line()`** and **`OrderItem.format_line()`**
+   - Add the **`OrderSummary`** class and menu option **16. Save Order Summary**
    - Run **`pytest -v`** to check nothing broke
 3. Review changes with **`git status`** and **`git diff`**.
 4. Make **one small improvement** on a **branch**, and merge it with a **pull request**.
@@ -378,7 +466,7 @@ git push
 ## Day 15 Summary
 
 - The **complete workflow**: **load** products → **prepare** an order → **save** its summary.
-- Keep **menu functions** (`input`, `print`) **separate** from **logic functions** (calculations and checks).
+- Keep **menu methods** (`input`, `print`) **separate** from **logic methods** (calculations and checks).
 - Use **clear names** and **don't repeat yourself**. Improving code safely is **refactoring**; tests prove nothing broke.
 - **`git status`** shows **which** files changed; **`git diff`** shows **what** changed.
 - A **branch** lets you try a change safely; a **pull request** proposes merging it into `main`.

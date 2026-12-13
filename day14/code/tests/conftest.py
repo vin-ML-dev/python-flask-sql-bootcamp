@@ -1,35 +1,45 @@
-# ============================================================
-# CONFTEST: SHARED TEST SETUP HELPERS (FIXTURES)
-#
-# pytest finds this file automatically.
-# Every test file can use these fixtures without importing them.
-# ============================================================
+"""Shared test setup helpers (fixtures). pytest finds this file automatically."""
 
 import json
 
 import pytest
 
+from main import InventoryApp
+from products import Product
+
 
 @pytest.fixture
 def sample_product():
     """
-    A sample product, like one product in the catalog.
-    Each test gets a fresh copy.
+    A sample Product object.
+    Each test gets a fresh, new object.
     """
 
-    return {
-        "name": "Mouse",
-        "price": 500,
-        "stock": 50,
-        "category": "Accessories"
-    }
+    return Product("PR102", "Mouse", 500, 50, "Accessories")
+
+
+@pytest.fixture
+def app(tmp_path):
+    """
+    An InventoryApp with two practice products.
+
+    tmp_path is a built-in pytest fixture: a new, empty folder for each test.
+    The app uses it as its data folder, so the real data folder is never touched.
+    """
+
+    app = InventoryApp(data_folder=tmp_path)
+
+    app.products.add_product("PR102", "Mouse", 500, 50, "Accessories")
+
+    app.products.add_product("PR105", "USB Cable", 200, 20, "Accessories")
+
+    return app
 
 
 @pytest.fixture
 def products_file(tmp_path):
     """
     A temporary products.json file with 2 products.
-    tmp_path is a built-in pytest fixture: a new, empty folder for each test.
     """
 
     products = {
