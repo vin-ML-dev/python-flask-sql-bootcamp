@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>{{ store_name }}</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 30px; }
+        table { border-collapse: collapse; }
+        th, td { border: 1px solid #ccc; padding: 8px 14px; }
+        .out { color: red; }
+    </style>
+</head>
+<body>
+    {# This is a Jinja comment. It is NOT sent to the browser. #}
+    {# {{ ... }} shows a Python value #}
+    <h1>{{ store_name }}: Products</h1>
+
+    <table>
+        <tr><th>Code</th><th>Name</th><th>Price</th><th>Stock</th></tr>
+
+        {# {% for %} repeats the row for each product #}
+        {% for product in products %}
+        <tr>
+            <td>{{ product.code }}</td>
+            {# url_for builds the link to the product_detail route #}
+            <td><a href="{{ url_for('product_detail', code=product.code) }}">{{ product.name }}</a></td>
+            <td>Rs {{ product.price }}</td>
+
+            {# {% if %} shows different text depending on the stock #}
+            {% if product.stock == 0 %}
+                <td class="out">Out of stock</td>
+            {% else %}
+                <td>{{ product.stock }}</td>
+            {% endif %}
+        </tr>
+        {% endfor %}
+    </table>
+
+    <p>Total products: {{ products | length }}</p>
+</body>
+</html>

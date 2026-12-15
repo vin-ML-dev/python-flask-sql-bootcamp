@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Add Product</title>
+</head>
+<body style="font-family: Arial, sans-serif; margin: 30px;">
+    <h1>Add a Product</h1>
+
+    {# Show the error, if there is one #}
+    {% if error %}
+        <p style="color: red;">{{ error }}</p>
+    {% endif %}
+
+    {# method="post" sends the form as a POST request #}
+    <form method="post">
+        <p>Name: <input type="text" name="name"></p>
+        <p>Price: <input type="text" name="price"></p>
+        <button type="submit">Add</button>
+    </form>
+
+    <h2>Saved Products</h2>
+
+    {% if products %}
+        <table border="1" cellpadding="6">
+            <tr><th>Name</th><th>Price</th></tr>
+            {% for product in products %}
+                <tr>
+                    <td>{{ product.name }}</td>
+                    <td>Rs {{ product.price }}</td>
+                </tr>
+            {% endfor %}
+        </table>
+    {% else %}
+        <p>No products yet.</p>
+    {% endif %}
+</body>
+</html>
