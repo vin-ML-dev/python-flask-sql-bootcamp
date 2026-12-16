@@ -112,5 +112,5 @@ After each step, send `GET /products/PR101` and `GET /products/PR102` to **check
 | 46 | `POST /orders/D1002/items` | `{"code": "PR101", "quantity": 99}` | 201 CREATED | Allowed in a draft (stock is checked when confirming) |
 | 47 | `POST /orders/D1002/confirm` | (none) | 400 BAD REQUEST | `PR101: Only 15 units are available.` **No** stock changed, not even the Mouse |
 | 48 | `GET /orders/D1002/confirm` | (none) | 405 METHOD NOT ALLOWED | GET only reads; confirming needs POST |
-| 49 | `GET /orders/D9999` | (none) | 404 NOT FOUND | `Draft order not found.` |
+| 49 | `GET /orders/D9999` | (none) | 404 NOT FOUND | `Order not found.` |
 

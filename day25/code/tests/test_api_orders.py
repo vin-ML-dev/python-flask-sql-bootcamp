@@ -109,7 +109,7 @@ def test_view_missing_order(client):
     response = client.get("/orders/D9999")
 
     assert response.status_code == 404
-    assert response.get_json() == {"error": "Draft order not found."}
+    assert response.get_json() == {"error": "Order not found."}
 
 
 def test_adding_items_does_not_change_stock(client, order_id):

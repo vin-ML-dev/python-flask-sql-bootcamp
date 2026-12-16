@@ -217,11 +217,11 @@ The API checks are about the **shape** of the data. Our **classes** already chec
 
 ## 5. POST: Create a Product
 
-```python
-@api.post("/products")
-def create_product():
-    store = get_store()
+All our routes are in **`web_app.py`**, like on Day 23. They use the same **`app`** and the same **`store`**.
 
+```python
+@app.post("/products")
+def create_product():
     # STEP 1: Check the incoming JSON.
     try:
         data = get_json_body()
@@ -233,24 +233,32 @@ def create_product():
         check_whole_number(data, "stock")
         check_text(data, "category")
     except ValueError as error:
-        return error_response(str(error), 400)
+        return jsonify({"error": str(error)}), 400
 
-    # STEP 2: A product code must be unique: 409 Conflict if it already exists.
+    # STEP 2: The code must be new. 409 Conflict if it already exists.
     if store.products.find_product(data["code"]) is not None:
-        return error_response("Product code already exists.", 409)
+        return jsonify({"error": "Product code already exists."}), 409
 
-    # STEP 3: Reuse add_product(): it checks empty names, price > 0, and stock >= 0.
+    # STEP 3: Add it. add_product() checks the name, price > 0, and stock >= 0.
     try:
-        store.products.add_product(data["code"], data["name"], data["price"],
-                                   data["stock"], data.get("category", "General"))
+        store.products.add_product(
+            data["code"],
+            data["name"],
+            data["price"],
+            data["stock"],
+            data.get("category", "General")
+        )
     except ValueError as error:
-        return error_response(str(error), 400)
+        return jsonify({"error": str(error)}), 400
 
-    # STEP 4: Save to the files, then return the new product.
+    # STEP 4: Save to the files, then send back the new product.
     store.storage.save_data()
-    product = store.products.get_product(data["code"])
+
+    product = store.products.find_product(data["code"])
     return jsonify(product_to_json(product)), 201
 ```
+
+> `@app.post(...)` works like `@app.get(...)` (Day 23), but only for **POST** requests.
 
 | Step | What happens | Status if it fails |
 |---|---|---|
@@ -277,15 +285,13 @@ PATCH /products/PR102
 → Only the **price** changes. The name, category, and stock stay the same.
 
 ```python
-@api.patch("/products/<code>")
+@app.patch("/products/<code>")
 def update_product(code):
-    store = get_store()
-
     # STEP 1: The product must exist.
-    try:
-        product = store.products.get_product(code)
-    except ValueError as error:
-        return error_response(str(error), 404)
+    product = store.products.find_product(code)
+
+    if product is None:
+        return jsonify({"error": "Product not found."}), 404
 
     # STEP 2: Check the incoming JSON.
     try:
@@ -297,9 +303,10 @@ def update_product(code):
         check_number(data, "price")
         check_text(data, "category")
     except ValueError as error:
-        return error_response(str(error), 400)
+        return jsonify({"error": str(error)}), 400
 
     # STEP 3: Fields that are not sent keep their current values.
+    # update_product() checks the name and the price.
     try:
         store.products.update_product(
             product.code,
@@ -308,10 +315,11 @@ def update_product(code):
             data.get("category", product.category)
         )
     except ValueError as error:
-        return error_response(str(error), 400)
+        return jsonify({"error": str(error)}), 400
 
-    # STEP 4: Save to the files, then return the updated product.
+    # STEP 4: Save to the files, then send back the updated product.
     store.storage.save_data()
+
     return jsonify(product_to_json(product))
 ```
 
@@ -352,17 +360,20 @@ Every error uses the **same shape**, so clients always know where to find the me
 {"error": "Missing field: price"}
 ```
 
-A small helper makes this **one line** in every route:
+Every route sends an error the **same way**: `jsonify` with an `"error"` key, then the **status code**:
 
 ```python
-def error_response(message: str, status: int):
-    """Return a clear error as JSON, with a status code."""
-    return jsonify({"error": message}), status
+return jsonify({"error": "Product code already exists."}), 409
 ```
 
+When a check raises a `ValueError`, we send **its message**:
+
 ```python
-return error_response("Product code already exists.", 409)
+except ValueError as error:
+    return jsonify({"error": str(error)}), 400
 ```
+
+> `str(error)` turns the error into its **message**, like `"Missing field: price"`.
 
 | ✅ Clear error | ❌ Unclear error |
 |---|---|
@@ -473,7 +484,7 @@ They are saved in **`data/suppliers.json`** and **`data/customers.json`**.
 
 ### The Provided Supplier Routes
 
-**`contact_routes.py`** comes with **supplier routes**:
+**`web_app.py`** comes with **supplier routes** (provided):
 
 | Route | What it does |
 |---|---|
@@ -491,9 +502,35 @@ They are saved in **`data/suppliers.json`** and **`data/customers.json`**.
 | `list_suppliers`, `view_supplier`, `create_supplier` | `list_customers`, `view_customer`, `create_customer` |
 | `store.data.suppliers` | `store.data.customers` |
 | `store.suppliers` | `store.customers` |
+| `"Supplier not found."` | `"Customer not found."` |
 | `"Supplier code already exists."` | `"Customer code already exists."` |
 
-> The **checks** (`check_contact_body`) and **helpers** (`contact_to_json`, `error_response`) stay the **same**. We **reuse** them.
+> The **checks** (`check_allowed_fields`, `check_required_fields`, `check_text`) and the helper **`contact_to_json`** stay the **same**. We **reuse** them.
+
+**Example: the provided supplier route, and the adapted customer route**
+
+```python
+# PROVIDED
+@app.get("/suppliers/<code>")
+def view_supplier(code):
+    supplier = store.suppliers.find_contact(code)
+
+    if supplier is None:
+        return jsonify({"error": "Supplier not found."}), 404
+
+    return jsonify(contact_to_json(supplier))
+
+
+# ADAPTED
+@app.get("/customers/<code>")
+def view_customer(code):
+    customer = store.customers.find_contact(code)
+
+    if customer is None:
+        return jsonify({"error": "Customer not found."}), 404
+
+    return jsonify(contact_to_json(customer))
+```
 
 ---
 
@@ -525,8 +562,8 @@ def test_update_stock_is_not_allowed(client):
 | `client.post(address, json=...)` | Send a POST request with a JSON body |
 | `client.patch(address, json=...)` | Send a PATCH request with a JSON body |
 
-> The `client` fixture is now in **`tests/conftest.py`**, so **every** test file can use it.
-> It uses a **temporary** data folder, so tests that create or update products **never change** the real data.
+> The `client` fixture (from Day 23) is now in **`tests/conftest.py`**, so **every** test file can use it.
+> It gives the app a `store` that uses a **temporary** data folder, so tests that create or update products **never change** the real data.
 
 > **Test the rejected action too:** after a rejected PATCH, check that the data is **unchanged**.
 
@@ -558,7 +595,7 @@ def test_update_stock_is_not_allowed(client):
 
 ## Today's Hands-On
 
-1. Add product routes in `api_routes.py`:
+1. Add product routes in `web_app.py`:
    - **`POST /products`**: create a product (201)
    - **`PATCH /products/<code>`**: update name, price, or category (not stock)
 2. Add the JSON checks in `api_checks.py` and **reuse** them.
@@ -574,7 +611,7 @@ def test_update_stock_is_not_allowed(client):
 ## Today's Git Task
 
 Commit and push:
-- ✅ The routes (`api_routes.py`, `contact_routes.py`)
+- ✅ The routes (`web_app.py`) and the contact classes (`contacts.py`)
 - ✅ The input checks (`api_checks.py`)
 - ✅ The request examples (`api_requests.md`)
 - ✅ The tests (`tests/test_api_products.py`, `tests/test_api_contacts.py`)
@@ -593,6 +630,6 @@ git push
 - **Never trust client data.** Check the **body**, **allowed fields**, **required fields**, and **data types**, then reuse our **class rules**.
 - **POST** returns **201**; a duplicate returns **409**; invalid data returns **400**; a missing record returns **404**.
 - **PATCH** changes **only the fields sent**. **Stock is not allowed**: stock changes only when stock is received or sold.
-- Every error has the **same shape**: `{"error": "..."}`.
+- Every error has the **same shape**: `return jsonify({"error": "..."}), 400`.
 - **Pagination** sends one page at a time, using **slicing**: `products[start:end]`.
 - **Adapt** working code (supplier routes) to build similar code (customer routes).

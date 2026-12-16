@@ -57,14 +57,17 @@ def products_file(tmp_path):
 @pytest.fixture
 def client(products_file):
     """
-    Day 23: a Flask test client.
-    The app uses the temporary data folder from products_file, with 2 products:
+    Day 23-24: a Flask test client.
+    It uses the temporary products file (2 products):
     PR101 Laptop (Electronics) and PR102 Mouse (Accessories).
+    The real data folder is never touched.
     """
 
-    from web_app import create_app
+    import web_app
 
-    app = create_app(data_folder=products_file.parent)
+    # Give the app a store that reads (and saves to) the temporary folder.
+    web_app.store = InventoryApp(products_file.parent)
+    web_app.store.storage.load_data()
 
-    return app.test_client()
+    return web_app.app.test_client()
 

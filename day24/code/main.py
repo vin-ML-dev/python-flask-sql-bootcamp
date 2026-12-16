@@ -37,7 +37,7 @@ class InventoryApp:
         self.storage = Storage(self.data, data_folder)
         self.csv_files = CsvFiles(self.data, data_folder)
         self.summaries = OrderSummary(self.drafts, data_folder)
-        # Day 24: suppliers and customers (used by the web API).
+        # Day 24: suppliers and customers (used by the web app).
         self.suppliers = ContactManager(self.data.suppliers, "Supplier")
         self.customers = ContactManager(self.data.customers, "Customer")
 

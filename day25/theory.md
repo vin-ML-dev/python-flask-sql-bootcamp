@@ -100,7 +100,7 @@ POST /orders/D1001/cancel
 
 > No body is needed. The **address** says which order and which action.
 
-These routes are in a new file, **`order_routes.py`**, with their own blueprint, `orders_api`.
+These routes are added to **`web_app.py`**, like the Day 23-24 routes. They use the same **`app`** and the same **`store`**.
 
 ---
 
@@ -114,10 +114,8 @@ POST /stock-receipts
 ```
 
 ```python
-@orders_api.post("/stock-receipts")
+@app.post("/stock-receipts")
 def receive_stock():
-    store = get_store()
-
     try:
         data = get_json_body()
         check_allowed_fields(data, ["code", "quantity"])
@@ -125,20 +123,21 @@ def receive_stock():
         check_text(data, "code")
         check_whole_number(data, "quantity")
     except ValueError as error:
-        return error_response(str(error), 400)
+        return jsonify({"error": str(error)}), 400
 
-    try:
-        product = store.products.get_product(data["code"])
-    except ValueError as error:
-        return error_response(str(error), 404)
+    product = store.products.find_product(data["code"])
 
+    if product is None:
+        return jsonify({"error": "Product not found."}), 404
+
+    # add_stock() checks the quantity is more than 0.
     try:
-        # Reuse the Day 15 method: it checks the quantity is more than 0.
         store.products.add_stock(product.code, data["quantity"])
     except ValueError as error:
-        return error_response(str(error), 400)
+        return jsonify({"error": str(error)}), 400
 
     store.storage.save_data()
+
     return jsonify({"received": data["quantity"], "product": product_to_json(product)})
 ```
 
@@ -294,28 +293,39 @@ def needed_stock(self, order: DraftOrder) -> dict:
 ### The Route
 
 ```python
-@orders_api.post("/orders/<order_id>/confirm")
+@app.post("/orders/<order_id>/confirm")
 def confirm_order(order_id):
-    store = get_store()
+    order = store.drafts.find_draft_order(order_id)
 
-    order, error = find_order_or_404(order_id)
-    if error:
-        return error
+    if order is None:
+        return jsonify({"error": "Order not found."}), 404
 
     # Repeated action: an order can only be confirmed once.
     if order.status != "Draft":
-        return error_response("Only draft orders can be confirmed.", 409)
+        return jsonify({"error": "Only draft orders can be confirmed."}), 409
 
+    # Check first, change later: if one product does not have enough stock,
+    # NO stock is changed.
     try:
         store.drafts.confirm_order(order)
     except ValueError as error:
-        return error_response(str(error), 400)
+        return jsonify({"error": str(error)}), 400
 
     store.storage.save_data()
+
     return jsonify(order.to_dict())
 ```
 
-> `find_order_or_404()` is a small helper: it returns the order, **or** a ready **404** response.
+> `find_draft_order()` is a new, small method of `DraftOrderManager`: it returns the order, or **`None`** if it does not exist, just like `find_product()`.
+
+### Every Order Route Has the Same Shape
+
+| Step | Code | If it fails |
+|---|---|---|
+| 1. Find the order | `order = store.drafts.find_draft_order(order_id)` | **404** |
+| 2. Check the status | `if order.status != "Draft":` | **409** |
+| 3. Do the action | `store.drafts.confirm_order(order)` | **400** |
+| 4. Save and answer | `store.storage.save_data()` then `jsonify(order.to_dict())` | (200 on success) |
 
 ---
 
@@ -484,14 +494,14 @@ def test_failed_confirm_changes_no_stock(client):
 | **Repeated action** | The same request sent again (double-click, retry) |
 | **409 Conflict** | The record's status does not allow this action |
 | **`needed_stock()`** | Adds up the quantity of each product in an order |
-| **`find_order_or_404()`** | Our helper: returns the order or a ready 404 response |
+| **`find_draft_order()`** | Returns the order, or `None` if it does not exist |
 
 ---
 
 ## Today's Hands-On
 
-1. Add the **logic methods** to `DraftOrderManager`: `needed_stock()`, `confirm_order()`, `cancel_order()`.
-2. Complete the **provided order routes** in `order_routes.py`:
+1. Add the **logic methods** to `DraftOrderManager`: `find_draft_order()`, `needed_stock()`, `confirm_order()`, `cancel_order()`.
+2. Add the **order routes** to `web_app.py`:
    - `POST /stock-receipts`
    - `POST /orders`, `GET /orders`, `GET /orders/<order_id>`
    - `POST /orders/<order_id>/items` (no `price` from the client)
@@ -507,7 +517,7 @@ def test_failed_confirm_changes_no_stock(client):
 ## Today's Git Task
 
 Commit and push:
-- ✅ The order routes (`order_routes.py`)
+- ✅ The order routes (`web_app.py`)
 - ✅ The confirm and cancel logic (`draft_orders.py`)
 - ✅ The workflow tests (`tests/test_api_orders.py`)
 

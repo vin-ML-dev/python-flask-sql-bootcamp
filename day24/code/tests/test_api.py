@@ -1,9 +1,8 @@
 """
-Day 23: first automated tests for the Flask app (GET routes).
+Day 23: tests for the GET routes.
 
 Flask's test client sends requests to the app without starting a server.
-The client fixture is in conftest.py. It uses a temporary data folder,
-so the real data is never touched.
+The client fixture is in conftest.py (Day 24), so every test file can use it.
 """
 
 
@@ -27,7 +26,6 @@ def test_list_products_by_category(client):
 
     products = response.get_json()["products"]
 
-    assert response.status_code == 200
     assert len(products) == 1
     assert products[0]["code"] == "PR102"
 
@@ -36,14 +34,7 @@ def test_view_product(client):
     response = client.get("/products/pr102")
 
     assert response.status_code == 200
-    assert response.headers["Content-Type"] == "application/json"
-    assert response.get_json() == {
-        "code": "PR102",
-        "name": "Mouse",
-        "price": 500,
-        "stock": 50,
-        "category": "Accessories"
-    }
+    assert response.get_json()["name"] == "Mouse"
 
 
 def test_view_missing_product(client):

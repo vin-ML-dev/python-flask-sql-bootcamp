@@ -48,6 +48,21 @@ class DraftOrderManager:
         self.data.draft_orders.append(order)
         return order
 
+    def find_draft_order(self, order_id: str) -> DraftOrder | None:
+        """
+        Day 25: return the draft order with this ID, or None if not found.
+        """
+
+        order_id = order_id.strip().upper()
+
+        for order in self.data.draft_orders:
+
+            if order.order_id == order_id:
+
+                return order
+
+        return None
+
     def get_draft_order(self, order_id: str) -> DraftOrder:
         """
         Return the draft order with this ID.
