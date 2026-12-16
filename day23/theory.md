@@ -9,7 +9,7 @@
 5. Routes and decorators: connect a web address to a Python function
 6. Read values from the address and from query parameters
 7. Return JSON data
-8. The provided Flask starter
+8. Our web app: `web_app.py`
 9. Check responses with Postman
 10. Your first automated test with Flask's test client
 11. Important terms
@@ -25,7 +25,7 @@ Our Python program works well, but only **one person**, sitting at **one compute
 Today, we start turning it into a **web application**. Other programs (and later, web pages) can ask our app for data **over the web**.
 
 Today, we will:
-1. Create a **Flask** app using a **provided starter**.
+1. Create a **Flask** app in **one file**: `web_app.py`.
 2. Add **3 routes** (web addresses):
    - `/health`: check that the app is running
    - `/products`: list all products
@@ -333,73 +333,57 @@ def product_to_json(product) -> dict:
 
 ---
 
-## 8. The Provided Flask Starter
+## 8. Our Web App: `web_app.py`
 
-The **starter** (`web_app.py`) is **given to us**. It sets everything up **once**, when the app starts:
+The whole web app is in **one file**, **`web_app.py`**. It has **4 parts**:
 
-```python
-def create_app(data_folder: Path = DATA_FOLDER) -> Flask:
-    """PROVIDED STARTER: create the Flask app and connect our store objects."""
-
-    app = Flask(__name__)
-
-    # Create our InventoryApp (the same classes as the menu) and load the data.
-    store = InventoryApp(data_folder)
-    store.storage.load_data()
-
-    # Keep the store inside the app, so every route can use it.
-    app.config["STORE"] = store
-
-    # Add our routes (from api_routes.py).
-    app.register_blueprint(api)
-
-    return app
-```
-
-| Part | Meaning |
+| Part | What it does |
 |---|---|
-| `create_app()` | A function that **builds** the app. This is called an **app factory**. |
-| `InventoryApp(data_folder)` | Our **existing** classes, created once |
-| `app.config["STORE"]` | A place to **keep** the store, so routes can find it |
-| `data_folder` | Tests can pass a **temporary** folder, so real data is never touched (like Day 14) |
-| `app.register_blueprint(api)` | **Connects** our routes to the app |
+| **1. Create the app** | `app = Flask(__name__)` |
+| **2. Create the store** | Our `InventoryApp` (the **same** classes as the menu), and load the products |
+| **3. The routes** | `/health`, `/products`, `/products/<code>` |
+| **4. Start the server** | `app.run(debug=True)` |
 
-### Our Routes Live in a Blueprint
+### Parts 1 and 2: Create the App and the Store
 
-A **blueprint** is a **group of routes** kept in its **own file**. The starter connects it to the app.
-
-**`api_routes.py`**
 ```python
-from flask import Blueprint, current_app, jsonify, request
+from flask import Flask, jsonify, request
 
-api = Blueprint("api", __name__)
-
-
-def get_store():
-    """Return the InventoryApp that the starter created."""
-    return current_app.config["STORE"]
+from main import InventoryApp
 
 
-@api.get("/health")
-def health():
-    return jsonify({"status": "ok"})
+# Create the Flask app.
+app = Flask(__name__)
+
+# Create our store (the same classes as the menu) and load the products.
+store = InventoryApp()
+store.storage.load_data()
 ```
+
+> `store` is created **once**, when the app starts. **Every route** uses this same `store`.
 
 | Code | Meaning |
 |---|---|
-| `Blueprint("api", __name__)` | Create a group of routes called `api` |
-| `@api.get("/health")` | Same as `@app.get(...)`, but the route belongs to the blueprint |
-| `current_app` | The app that is **running right now** |
-| `get_store()` | A small helper: gets our `InventoryApp` from the running app |
+| `InventoryApp()` | Our **existing** classes: `ProductManager`, `Storage`, and the rest (Day 13) |
+| `store.storage.load_data()` | Load products, orders, and drafts from the `data` folder (Day 10) |
+| `store.products.find_product(code)` | Find a product, or `None` (Day 13) |
+| `store.data.inventory` | The dictionary of all `Product` objects |
 
-> **Think of a blueprint like a plug-in board:** we build the routes on the board, and the starter **plugs it into** the app.
-
-### Our Three Routes
+### Part 3: The Routes
 
 ```python
-@api.get("/products")
+# GET /health
+# Check that the app is running.
+@app.get("/health")
+def health():
+    return jsonify({"status": "ok"})
+
+
+# GET /products
+# GET /products?category=Accessories
+# List all products, or only one category.
+@app.get("/products")
 def list_products():
-    store = get_store()
     category = request.args.get("category")
 
     products = []
@@ -410,19 +394,28 @@ def list_products():
     return jsonify(products)
 
 
-@api.get("/products/<code>")
+# GET /products/PR102
+# View one product. 404 if it does not exist.
+@app.get("/products/<code>")
 def view_product(code):
-    store = get_store()
+    product = store.products.find_product(code)
 
-    try:
-        product = store.products.get_product(code)     # reuse Day 15 method
-    except ValueError as error:
-        return jsonify({"error": str(error)}), 404
+    if product is None:
+        return jsonify({"error": "Product not found."}), 404
 
     return jsonify(product_to_json(product))
 ```
 
-> `get_product()` (Day 15) raises `ValueError` if the product does not exist. The route turns that into a **404** response.
+> `find_product()` cleans the code (Day 3), so `/products/pr102` also finds **PR102**.
+
+> The routes are **short** because they **reuse** our classes. Flask only **receives** the request and **sends** the answer.
+
+### Part 4: Start the Server
+
+```python
+if __name__ == "__main__":
+    app.run(debug=True)
+```
 
 ### Run the Web App
 
@@ -486,12 +479,28 @@ Flask has a **test client**: it sends requests to the app **without starting a s
 ### Fixture: An App with Temporary Data
 
 ```python
+import pytest
+
+import web_app
+from main import InventoryApp
+
+
 @pytest.fixture
 def client(products_file):
-    """A Flask test client. The app uses the temporary data folder."""
-    app = create_app(data_folder=products_file.parent)
-    return app.test_client()
+    """A test client that uses the temporary products file."""
+
+    # Give the app a store that reads the temporary folder.
+    web_app.store = InventoryApp(products_file.parent)
+    web_app.store.storage.load_data()
+
+    return web_app.app.test_client()
 ```
+
+| Code | Meaning |
+|---|---|
+| `import web_app` | Import our web app file |
+| `web_app.store = InventoryApp(...)` | **Replace** the store with one that reads the **temporary** folder |
+| `web_app.app.test_client()` | A test client for our app |
 
 > `products_file` is our Day 14 fixture: a temporary `products.json` with 2 products. The **real** `data` folder is never touched.
 
@@ -548,8 +557,6 @@ pytest -v
 | **`request.args`** | The query parameters, read with `.get()` |
 | **`jsonify()`** | Turns Python data into a JSON response |
 | **API** | A way for programs to talk to our app, using requests and JSON |
-| **App factory** | A function (`create_app`) that builds the app |
-| **Blueprint** | A group of routes in its own file |
 | **Debug mode** | Shows helpful errors and restarts the server after code changes |
 | **Postman** | An app for sending requests and checking responses |
 | **Test client** | Sends requests to the app in tests, without a server |
@@ -559,19 +566,17 @@ pytest -v
 ## Today's Hands-On
 
 1. Install Flask: add `flask` to `requirements.txt` and run `pip install -r requirements.txt`.
-2. Use the **provided starter** (`web_app.py`).
-3. Add routes in `api_routes.py`:
+2. Create **`web_app.py`**: the app, the store, and the routes:
    - `GET /health`: check the app is running
    - `GET /products`: list products, with an optional `?category=` filter
    - `GET /products/<code>`: view one product, or **404** if it does not exist
-4. Check every route with **Postman**: status code, body, and the `Content-Type` header.
-5. Write a **first automated test** with Flask's **test client**.
+3. Check every route with **Postman**: status code, body, and the `Content-Type` header.
+4. Write a **first automated test** with Flask's **test client**.
 
 ## Today's Git Task
 
 Commit and push:
-- ✅ The Flask setup (`web_app.py`, `requirements.txt`)
-- ✅ The routes (`api_routes.py`)
+- ✅ The Flask app and routes (`web_app.py`, `requirements.txt`)
 - ✅ The request examples (`api_requests.md`)
 - ✅ The test (`tests/test_api.py`)
 
@@ -590,5 +595,5 @@ git push
 - **Flask** runs our Python functions when requests arrive. A **route** (`@api.get("/products")`) connects an address to a function.
 - Read **path values** with `<code>` and **query parameters** with `request.args.get()`.
 - Return **JSON** with `jsonify()`, and a different status code with `return jsonify(...), 404`.
-- The **provided starter** creates the app and our **existing** `InventoryApp` once; routes **reuse** our classes.
+- **`web_app.py`** creates the app and our **existing** `InventoryApp` once; the routes **reuse** our classes.
 - Check routes by hand with **Postman**, and automatically with Flask's **test client**.

@@ -1,49 +1,67 @@
 """
-Day 23: PROVIDED FLASK STARTER.
-
-Creates the Flask app and connects our existing store objects (InventoryApp).
-Our routes are in api_routes.py.
+Day 23: our store as a web app, with Flask.
 
 Run:  python web_app.py
 Then open: http://127.0.0.1:5000/health
 """
 
-from pathlib import Path
+from flask import Flask, jsonify, request
 
-from flask import Flask
-
-from api_routes import api
 from main import InventoryApp
-from storage import DATA_FOLDER
 
 
-def create_app(data_folder: Path = DATA_FOLDER) -> Flask:
+# Create the Flask app.
+app = Flask(__name__)
+
+# Create our store (the same classes as the menu) and load the products.
+store = InventoryApp()
+store.storage.load_data()
+
+
+def product_to_json(product):
     """
-    PROVIDED STARTER: create the Flask app and connect our store objects.
-
-    This is called an "app factory": a function that builds the app.
-    Tests pass a temporary data_folder, so the real data is never touched.
+    Turn a Product object into a dictionary, including its code.
     """
 
-    app = Flask(__name__)
-
-    # Create our InventoryApp (the same classes as the menu) and load the data.
-    # If a data file is damaged, load_data() raises ValueError and the app does not start,
-    # so the damaged file is never overwritten.
-    store = InventoryApp(data_folder)
-
-    store.storage.load_data()
-
-    # Keep the store inside the app, so every route can use it.
-    app.config["STORE"] = store
-
-    # Add our routes (from api_routes.py).
-    app.register_blueprint(api)
-
-    return app
+    data = product.to_dict()
+    data["code"] = product.code
+    return data
 
 
+# GET /health
+# Check that the app is running.
+@app.get("/health")
+def health():
+    return jsonify({"status": "ok"})
+
+
+# GET /products
+# GET /products?category=Accessories
+# List all products, or only one category.
+@app.get("/products")
+def list_products():
+    category = request.args.get("category")
+
+    products = []
+    for product in store.data.inventory.values():
+        if category is None or product.category.lower() == category.lower():
+            products.append(product_to_json(product))
+
+    return jsonify(products)
+
+
+# GET /products/PR102
+# View one product. 404 if it does not exist.
+@app.get("/products/<code>")
+def view_product(code):
+    product = store.products.find_product(code)
+
+    if product is None:
+        return jsonify({"error": "Product not found."}), 404
+
+    return jsonify(product_to_json(product))
+
+
+# Start the web server.
 if __name__ == "__main__":
-
-    # Debug mode: helpful error pages, and the server restarts after code changes.
-    create_app().run(debug=True)
+    app.run(debug=True)

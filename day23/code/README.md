@@ -18,8 +18,7 @@ A program that helps a small store keep track of its products, stock, and custom
 | `draft_orders.py` | `DraftOrder`, `DraftOrderManager` — draft orders containing multiple OrderItem objects |
 | `order_item.py` | `OrderItem` — one product line, with a saved unit price and line total |
 | `summaries.py` | `OrderSummary` — build and save a readable order summary file |
-| `web_app.py` | **Day 23:** provided Flask starter — `create_app()` builds the web app and the `InventoryApp` |
-| `api_routes.py` | **Day 23:** our API routes (`/health`, `/products`, `/products/<code>`) |
+| `web_app.py` | **Day 23:** the Flask web app: creates the app and the `InventoryApp`, and has the routes (`/health`, `/products`, `/products/<code>`) |
 | `api_requests.md` | **Day 23:** request examples to try in Postman |
 | `compare_order_item.py` | `OrderItemComparison` — compares the old calculation and the new method |
 | `calculation_checks.py` | `CalculationChecks` — money, quantities, totals and saved-price checks |
