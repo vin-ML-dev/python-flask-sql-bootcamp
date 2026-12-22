@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Add {{ kind | lower }}{% endblock %}
+
+{% block content %}
+{# kind is "Supplier" or "Customer", so one template is used for both #}
+<h1>Add {{ kind | lower }}</h1>
+
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<form method="post">
+    {% include "form_fields.html" %}
+
+    <button class="button">Add {{ kind | lower }}</button>
+</form>
+{% endblock %}

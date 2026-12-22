@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}Order {{ order.order_id }}{% endblock %}
+
+{% block content %}
+<h1>Order {{ order.order_id }}</h1>
+<p>
+    <span class="status {{ order.status }}">{{ order.status }}</span>
+    Created {{ order.created_at }}
+</p>
+
+{% if error %}
+    <p class="error">{{ error }}</p>
+{% elif order.status == "Confirmed" %}
+    <p class="success">Order confirmed. The products have been taken out of stock.</p>
+{% elif order.status == "Cancelled" %}
+    <p class="error">This order was cancelled.</p>
+{% endif %}
+
+<table>
+    <tr><th>Product</th><th>Price</th><th>Quantity</th><th>Total</th></tr>
+    {% for item in order.items %}
+    <tr>
+        <td><a href="{{ url_for('product_page', code=item.code) }}">{{ item.name }}</a></td>
+        <td>Rs {{ item.unit_price }}</td>
+        <td>{{ item.quantity }}</td>
+        <td>Rs {{ item.line_total() }}</td>
+    </tr>
+    {% endfor %}
+</table>
+
+<p class="price">Order total: Rs {{ order.calculate_order_total() }}</p>
+
+{# Each status shows its own message and its own next step #}
+{% if order.status == "Draft" %}
+    <form method="post" action="{{ url_for('confirm_order_page', order_id=order.order_id) }}">
+        {% include "form_fields.html" %}
+        <button class="button">Confirm order</button>
+    </form>
+    <p>
+        <a href="{{ url_for('shop') }}">Add more products</a> |
+        <a href="{{ url_for('cancel_order_page', order_id=order.order_id) }}">Cancel this order</a>
+    </p>
+{% elif order.status == "Confirmed" %}
+    <a class="button" href="{{ url_for('shop') }}">Continue shopping</a>
+    <p class="small">
+        Customer changed their mind?
+        <a href="{{ url_for('cancel_order_page', order_id=order.order_id) }}">Cancel this order</a>
+    </p>
+{% else %}
+    <a class="button" href="{{ url_for('shop') }}">Continue shopping</a>
+{% endif %}
+
+<p><a href="{{ url_for('order_list_page') }}">All orders</a></p>
+{% endblock %}

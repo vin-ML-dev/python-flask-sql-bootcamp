@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Edit {{ product.name }}{% endblock %}
+
+{% block content %}
+<h1>Edit {{ product.name }}</h1>
+
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<form method="post">
+    {% include "form_fields.html" %}
+
+    <button class="button">Save changes</button>
+    <a href="{{ url_for('product_page', code=product.code) }}">Cancel</a>
+</form>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Contacts{% endblock %}
+
+{% block content %}
+<h1>Suppliers</h1>
+<table>
+    <tr><th>Code</th><th>Name</th><th>Phone</th><th>Email</th></tr>
+    {% for supplier in suppliers %}
+    <tr>
+        <td>{{ supplier.code }}</td>
+        <td>{{ supplier.name }}</td>
+        <td>{{ supplier.phone }}</td>
+        <td>{{ supplier.email or "-" }}</td>
+    </tr>
+    {% endfor %}
+</table>
+<a class="button" href="{{ url_for('add_supplier_page') }}">Add supplier</a>
+
+<h1>Customers</h1>
+<table>
+    <tr><th>Code</th><th>Name</th><th>Phone</th><th>Email</th></tr>
+    {% for customer in customers %}
+    <tr>
+        <td>{{ customer.code }}</td>
+        <td>{{ customer.name }}</td>
+        <td>{{ customer.phone }}</td>
+        <td>{{ customer.email or "-" }}</td>
+    </tr>
+    {% endfor %}
+</table>
+<a class="button" href="{{ url_for('add_customer_page') }}">Add customer</a>
+{% endblock %}

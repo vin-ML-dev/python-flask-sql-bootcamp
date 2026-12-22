@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>{{ category or "All products" }}</h1>
+
+{# Category links: /?category=Accessories #}
+<div class="filters">
+    <a href="{{ url_for('shop') }}" {% if not category %}class="active"{% endif %}>All</a>
+    {% for name in categories %}
+        <a href="{{ url_for('shop', category=name) }}" {% if name == category %}class="active"{% endif %}>{{ name }}</a>
+    {% endfor %}
+</div>
+
+{% if products %}
+    <div class="cards">
+        {% for product in products %}
+        <a class="card" href="{{ url_for('product_page', code=product.code) }}">
+            {# The first letter of the name is used as a simple picture #}
+            <div class="picture">{{ product.name[0] }}</div>
+            <h2>{{ product.name }}</h2>
+            <p class="price">Rs {{ "%.2f" | format(product.price) }}</p>
+            {% if product.stock == 0 %}
+                <p class="out">Out of stock</p>
+            {% else %}
+                <p class="in">{{ product.stock }} in stock</p>
+            {% endif %}
+        </a>
+        {% endfor %}
+    </div>
+{% else %}
+    <p>No products here. <a href="{{ url_for('shop') }}">See all products</a></p>
+{% endif %}
+
+{# Page links: /?page=2 #}
+<div class="pages">
+    {% if page > 1 %}
+        <a href="{{ url_for('shop', page=page - 1, category=category) }}">Previous</a>
+    {% endif %}
+    <span>Page {{ page }}</span>
+    {% if has_next %}
+        <a href="{{ url_for('shop', page=page + 1, category=category) }}">Next</a>
+    {% endif %}
+</div>
+{% endblock %}

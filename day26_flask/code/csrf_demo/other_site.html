@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<!--
+    Day 26 class demo: a page from "another site".
+    It is only for our own app on our own computer.
+
+    1. Start the store: python web_app.py
+    2. Double-click this file to open it in the browser.
+    3. Click the button. The store must refuse, and the stock must stay the same.
+-->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Another site</title>
+</head>
+<body style="font-family: Arial, sans-serif; margin: 30px;">
+    <h1>You won a prize!</h1>
+
+    <!-- The visitor sees only the button. The form secretly sends stock to our store. -->
+    <form method="post" action="http://127.0.0.1:5000/receive-stock">
+        <input type="hidden" name="code" value="PR101">
+        <input type="hidden" name="quantity" value="1000">
+        <button>Get my prize</button>
+    </form>
+</body>
+</html>
