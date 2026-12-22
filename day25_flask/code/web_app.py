@@ -334,14 +334,17 @@ def confirm_order_page(order_id):
     return redirect(url_for("order_page", order_id=order.order_id))
 
 
-# POST /order-list/D1001/cancel
-# The "Cancel order" button.
-@app.post("/order-list/<order_id>/cancel")
+# GET  /order-list/D1001/cancel   ask "Are you sure?" (nothing changes yet)
+# POST /order-list/D1001/cancel   the "Yes, cancel" button
+@app.route("/order-list/<order_id>/cancel", methods=["GET", "POST"])
 def cancel_order_page(order_id):
     order = store.drafts.find_draft_order(order_id)
 
     if order is None:
         return render_template("order_not_found.html", order_id=order_id), 404
+
+    if request.method == "GET":
+        return render_template("cancel_order.html", order=order)
 
     try:
         # Rejects an order that is already cancelled, so stock is given back only once.

@@ -85,12 +85,17 @@ def test_confirm_and_cancel_buttons(client, order_id):
     assert stock_of(client, "PR102") == 48
 
     page = client.get(f"/order-list/{order_id}").text
+    assert "Order confirmed." in page
     assert "Confirm order" not in page
-    assert "Cancel order" in page
+
+    # The cancel page only asks. GET changes nothing.
+    assert "2 x Mouse" in client.get(f"/order-list/{order_id}/cancel").text
+    assert stock_of(client, "PR102") == 48
 
     client.post(f"/order-list/{order_id}/cancel")
     assert stock_of(client, "PR102") == 50
-    assert "Cancel order" not in client.get(f"/order-list/{order_id}").text
+    assert "This order was cancelled." in client.get(f"/order-list/{order_id}").text
+    assert "already cancelled" in client.get(f"/order-list/{order_id}/cancel").text
 
 
 def test_repeated_actions_change_stock_once(client, order_id):

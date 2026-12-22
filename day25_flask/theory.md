@@ -493,7 +493,7 @@ The pages and the API call the **same methods**, so the rules are the same.
 | `/order-list` | Looks at all orders | `GET /orders` | |
 | `/order-list/D1001` | Looks at one order | `GET /orders/D1001` | `find_draft_order()` |
 | **Confirm order** button | Clicks it | `POST /orders/D1001/confirm` | `confirm_order()` |
-| **Cancel order** button | Clicks it | `POST /orders/D1001/cancel` | `cancel_order()` |
+| **Cancel this order** link, then **Yes** | Answers "Are you sure?" | `POST /orders/D1001/cancel` | `cancel_order()` |
 
 ### The Add to Order Form
 
@@ -538,9 +538,9 @@ store.drafts.add_item_to_draft(order, product.code, quantity)
 store.storage.save_data()
 ```
 
-### Buttons for Confirm and Cancel
+### The Confirm Button
 
-A **link** sends **GET**, and GET must only **read** (section 9). So each button is a small **form** that sends **POST**:
+A **link** sends **GET**, and GET must only **read** (section 9). So the button is a small **form** that sends **POST**:
 
 ```html
 {% if order.status == "Draft" %}
@@ -554,6 +554,25 @@ A **link** sends **GET**, and GET must only **read** (section 9). So each button
 |---|---|
 | `{% if order.status == "Draft" %}` | Show the button only when this action is **allowed** |
 | `action="..."` | The address that receives the form |
+
+### Why Can a Confirmed Order Be Cancelled?
+
+**Confirmed** means the products are **kept for this customer**. The customer can still **change their mind**, like in any online store. Then the products must go **back into stock**.
+
+Cancelling is **rare**, and it **cannot be undone**, so the page does not push the user to do it:
+
+| Status | Message | Main button | Small link |
+|---|---|---|---|
+| **Draft** | | **Confirm order** | Cancel this order |
+| **Confirmed** | "Order confirmed." | **Continue shopping** | Cancel this order |
+| **Cancelled** | "This order was cancelled." | **Continue shopping** | |
+
+The link opens a page that asks **"Are you sure?"**. One route does both parts:
+
+| Request | What happens |
+|---|---|
+| **GET** `/order-list/D1001/cancel` | Shows the question. **Nothing changes** |
+| **POST** `/order-list/D1001/cancel` | The user clicked **Yes**: cancel, and give the stock back |
 
 ### The Confirm Route
 
@@ -625,7 +644,7 @@ def confirm_order_page(order_id):
    - **Receive** 5 Laptops
    - Add **2 Mouse** and **1 Laptop** to one order
    - **Confirm** it, and look at the stock in the shop
-   - **Cancel** it, and look at the stock again
+   - **Cancel** it (answer **Yes**), and look at the stock again
    - Order **99 Laptops**, and read the error
 5. Add **workflow tests** in `tests/test_api_orders.py` and `tests/test_order_pages.py`.
 
@@ -655,4 +674,4 @@ git push
 - **GET only reads.** Every change uses **POST**.
 - After a failed or repeated action, **check the data**, not only the status code.
 - The **store pages** and the **API** call the **same methods**, so they follow the same rules.
-- **Confirm** and **Cancel** are buttons in a **POST form**, not links.
+- **Confirm** and **Yes, cancel** are buttons in a **POST form**. Before cancelling, the page asks **"Are you sure?"**.

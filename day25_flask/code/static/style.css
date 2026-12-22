@@ -152,6 +152,15 @@ th, td { padding: 10px; border-bottom: 1px solid #dde3ea; text-align: left; over
 
 .button.danger:hover { background: #8a1c16; }
 
+.success {
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: #d3efe6;
+    color: #074f40;
+}
+
+.small { font-size: 14px; color: #55637a; }
+
 /* The status name is also the class name: Draft, Confirmed, Cancelled */
 .status {
     padding: 3px 10px;

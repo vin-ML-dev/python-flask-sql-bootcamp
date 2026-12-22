@@ -90,7 +90,8 @@ Open http://127.0.0.1:5000 in a browser to see the **online store**. Stop the se
 | `/add-supplier`, `/add-customer` | Forms to add a supplier or a customer |
 | `/receive-stock` | Form to record goods that arrived |
 | `/order-list` | All orders |
-| `/order-list/<id>` | One order, with **Confirm order** and **Cancel order** buttons |
+| `/order-list/<id>` | One order, with a **Confirm order** button |
+| `/order-list/<id>/cancel` | Asks "Are you sure?" before cancelling an order |
 
 ### JSON API (for programs, in Postman)
 

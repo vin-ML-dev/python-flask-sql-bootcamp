@@ -9,7 +9,13 @@
     Created {{ order.created_at }}
 </p>
 
-{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if error %}
+    <p class="error">{{ error }}</p>
+{% elif order.status == "Confirmed" %}
+    <p class="success">Order confirmed. The products have been taken out of stock.</p>
+{% elif order.status == "Cancelled" %}
+    <p class="error">This order was cancelled.</p>
+{% endif %}
 
 <table>
     <tr><th>Product</th><th>Price</th><th>Quantity</th><th>Total</th></tr>
@@ -25,23 +31,24 @@
 
 <p class="price">Order total: Rs {{ order.calculate_order_total() }}</p>
 
-{# Show only the actions that this status allows #}
-<div class="actions">
-    {% if order.status == "Draft" %}
-        <form method="post" action="{{ url_for('confirm_order_page', order_id=order.order_id) }}">
-            <button class="button">Confirm order</button>
-        </form>
-    {% endif %}
+{# Each status shows its own message and its own next step #}
+{% if order.status == "Draft" %}
+    <form method="post" action="{{ url_for('confirm_order_page', order_id=order.order_id) }}">
+        <button class="button">Confirm order</button>
+    </form>
+    <p>
+        <a href="{{ url_for('shop') }}">Add more products</a> |
+        <a href="{{ url_for('cancel_order_page', order_id=order.order_id) }}">Cancel this order</a>
+    </p>
+{% elif order.status == "Confirmed" %}
+    <a class="button" href="{{ url_for('shop') }}">Continue shopping</a>
+    <p class="small">
+        Customer changed their mind?
+        <a href="{{ url_for('cancel_order_page', order_id=order.order_id) }}">Cancel this order</a>
+    </p>
+{% else %}
+    <a class="button" href="{{ url_for('shop') }}">Continue shopping</a>
+{% endif %}
 
-    {% if order.status != "Cancelled" %}
-        <form method="post" action="{{ url_for('cancel_order_page', order_id=order.order_id) }}">
-            <button class="button danger">Cancel order</button>
-        </form>
-    {% endif %}
-</div>
-
-<p>
-    {% if order.status == "Draft" %}<a href="{{ url_for('shop') }}">Add more products</a> |{% endif %}
-    <a href="{{ url_for('order_list_page') }}">All orders</a>
-</p>
+<p><a href="{{ url_for('order_list_page') }}">All orders</a></p>
 {% endblock %}

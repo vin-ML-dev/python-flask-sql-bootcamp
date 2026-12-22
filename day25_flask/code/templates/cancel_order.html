@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Cancel order {{ order.order_id }}{% endblock %}
+
+{% block content %}
+{% if order.status == "Cancelled" %}
+    <h1>Order {{ order.order_id }} is already cancelled</h1>
+    <a class="button" href="{{ url_for('order_page', order_id=order.order_id) }}">Back to the order</a>
+{% else %}
+    <h1>Cancel order {{ order.order_id }}?</h1>
+
+    {% if order.status == "Confirmed" %}
+        <p>These products will go back into stock:</p>
+        <ul>
+            {% for item in order.items %}
+                <li>{{ item.quantity }} x {{ item.name }}</li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>This order is still a draft, so the stock will not change.</p>
+    {% endif %}
+
+    <p>A cancelled order cannot be opened again.</p>
+
+    <form method="post" class="actions">
+        <button class="button danger">Yes, cancel the order</button>
+        <a class="button" href="{{ url_for('order_page', order_id=order.order_id) }}">No, keep it</a>
+    </form>
+{% endif %}
+{% endblock %}
