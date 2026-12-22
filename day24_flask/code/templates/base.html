@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Our Store{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    {# This part is the same on every page #}
+    <header>
+        <a class="logo" href="{{ url_for('shop') }}">Our Store</a>
+        <nav>
+            <a href="{{ url_for('shop') }}">Shop</a>
+            <a href="{{ url_for('add_product_page') }}">Add product</a>
+            <a href="{{ url_for('contacts_page') }}">Contacts</a>
+        </nav>
+    </header>
+
+    {# Each page puts its own content here #}
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer>Practice project with sample data</footer>
+</body>
+</html>

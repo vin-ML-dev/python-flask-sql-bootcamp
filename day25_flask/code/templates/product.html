@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}{{ product.name }}{% endblock %}
+
+{% block content %}
+<div class="product">
+    <div class="picture big">{{ product.name[0] }}</div>
+    <div>
+        <h1>{{ product.name }}</h1>
+        <p class="price">Rs {{ "%.2f" | format(product.price) }}</p>
+        {% if product.stock == 0 %}
+            <p class="out">Out of stock</p>
+        {% else %}
+            <p class="in">{{ product.stock }} in stock</p>
+        {% endif %}
+        <p>Category: <a href="{{ url_for('shop', category=product.category) }}">{{ product.category }}</a></p>
+        <p>Product code: {{ product.code }}</p>
+
+        {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+        {# Day 25: add this product to an order. No price is sent: the server decides it. #}
+        <form method="post">
+            <label for="quantity">Quantity</label>
+            <input id="quantity" name="quantity" value="{{ request.form.quantity or 1 }}">
+
+            <label for="order_id">Order</label>
+            <select id="order_id" name="order_id">
+                {# reverse: the newest draft order comes first #}
+                {% for order in drafts | reverse %}
+                    <option value="{{ order.order_id }}">{{ order.order_id }}</option>
+                {% endfor %}
+                <option value="">New order</option>
+            </select>
+
+            <button class="button">Add to order</button>
+        </form>
+
+        <p>
+            <a href="{{ url_for('edit_product_page', code=product.code) }}">Edit product</a> |
+            <a href="{{ url_for('receive_stock_page', code=product.code) }}">Receive stock</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

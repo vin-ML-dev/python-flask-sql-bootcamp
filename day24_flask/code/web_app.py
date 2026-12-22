@@ -1,25 +1,21 @@
 """
-Day 23-25: our store as a web app, with Flask.
+Day 23-24: our store as a web app, with Flask.
 
 Run:  python web_app.py
-Then open: http://127.0.0.1:5000/health
+Then open: http://127.0.0.1:5000
 
-Day 24 adds:
+The app has two parts, and both use the same store and the same data:
+    PART 1: the online store   (HTML pages, for people, in a browser)
+    PART 2: the JSON API       (JSON data, for programs, in Postman)
+
+Day 24 adds to the API:
     POST  /products           create a product
     PATCH /products/<code>    update a product
     GET   /products?page=2    pages of products
     Suppliers and customers
-
-Day 25 adds:
-    POST /stock-receipts              receive stock
-    POST /orders                      create an order
-    GET  /orders, /orders/<id>        read orders
-    POST /orders/<id>/items           add an item (price from the catalog)
-    POST /orders/<id>/confirm         confirm: reduce stock
-    POST /orders/<id>/cancel          cancel: give stock back
 """
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, redirect, render_template, request, url_for
 
 from api_checks import (
     check_allowed_fields,
@@ -30,6 +26,7 @@ from api_checks import (
     get_json_body,
     read_page_settings
 )
+from form_checks import read_price, read_stock
 from main import InventoryApp
 
 
@@ -39,6 +36,9 @@ app = Flask(__name__)
 # Create our store (the same classes as the menu) and load the data.
 store = InventoryApp()
 store.storage.load_data()
+
+# How many products to show on one page of the online store.
+PRODUCTS_PER_PAGE = 3
 
 
 def product_to_json(product):
@@ -60,6 +60,180 @@ def contact_to_json(contact):
     data["code"] = contact.code
     return data
 
+
+# ************************************************************
+# PART 1: THE ONLINE STORE (HTML PAGES)
+#
+# These routes return pages made from the templates folder.
+# ************************************************************
+
+# GET /
+# GET /?category=Accessories
+# GET /?page=2
+# The shop: product cards, one page at a time.
+@app.get("/")
+def shop():
+    category = request.args.get("category")
+    page = request.args.get("page", 1, type=int)
+
+    if page < 1:
+        page = 1
+
+    # Collect the category names for the filter links (a set has no duplicates).
+    categories = set()
+    products = []
+
+    for product in store.data.inventory.values():
+        categories.add(product.category)
+        if category is None or product.category.lower() == category.lower():
+            products.append(product)
+
+    # Take only one page of products (slicing, Day 4).
+    start = (page - 1) * PRODUCTS_PER_PAGE
+    end = start + PRODUCTS_PER_PAGE
+
+    return render_template(
+        "shop.html",
+        products=products[start:end],
+        categories=sorted(categories),
+        category=category,
+        page=page,
+        has_next=end < len(products)
+    )
+
+
+# GET /shop/PR102
+# The page of one product. 404 page if it does not exist.
+@app.get("/shop/<code>")
+def product_page(code):
+    product = store.products.find_product(code)
+
+    if product is None:
+        return render_template("not_found.html", code=code), 404
+
+    return render_template("product.html", product=product)
+
+
+# GET  /add-product   show the empty form
+# POST /add-product   the form was submitted
+@app.route("/add-product", methods=["GET", "POST"])
+def add_product_page():
+    error = None
+
+    if request.method == "POST":
+        try:
+            # The same add_product() as the menu and the API.
+            store.products.add_product(
+                request.form.get("code", ""),
+                request.form.get("name", ""),
+                read_price(request.form.get("price", "")),
+                read_stock(request.form.get("stock", "")),
+                request.form.get("category", "")
+            )
+            store.storage.save_data()
+
+            # Go to the new product's page.
+            return redirect(url_for("product_page", code=request.form["code"].strip().upper()))
+        except ValueError as problem:
+            error = str(problem)
+
+    # request.form keeps what the user typed, so they do not type it again.
+    return render_template("add_product.html", form=request.form, error=error)
+
+
+# GET  /edit-product/PR102   show the form with the current values
+# POST /edit-product/PR102   the form was submitted
+# Stock is not in this form (the same rule as PATCH /products/<code>).
+@app.route("/edit-product/<code>", methods=["GET", "POST"])
+def edit_product_page(code):
+    product = store.products.find_product(code)
+
+    if product is None:
+        return render_template("not_found.html", code=code), 404
+
+    error = None
+    form = {"name": product.name, "price": product.price, "category": product.category}
+
+    if request.method == "POST":
+        form = request.form
+        try:
+            # The same update_product() as the menu and the API.
+            store.products.update_product(
+                product.code,
+                form.get("name", ""),
+                read_price(form.get("price", "")),
+                form.get("category", "").strip() or "General"
+            )
+            store.storage.save_data()
+
+            return redirect(url_for("product_page", code=product.code))
+        except ValueError as problem:
+            error = str(problem)
+
+    return render_template("edit_product.html", product=product, form=form, error=error)
+
+
+# GET /contacts
+# Suppliers and customers on one page.
+@app.get("/contacts")
+def contacts_page():
+    return render_template(
+        "contacts.html",
+        suppliers=store.data.suppliers.values(),
+        customers=store.data.customers.values()
+    )
+
+
+# GET and POST /add-supplier
+@app.route("/add-supplier", methods=["GET", "POST"])
+def add_supplier_page():
+    error = None
+
+    if request.method == "POST":
+        try:
+            store.suppliers.add_contact(
+                request.form.get("code", ""),
+                request.form.get("name", ""),
+                request.form.get("phone", ""),
+                request.form.get("email", "")
+            )
+            store.storage.save_data()
+
+            return redirect(url_for("contacts_page"))
+        except ValueError as problem:
+            error = str(problem)
+
+    return render_template("add_contact.html", kind="Supplier", form=request.form, error=error)
+
+
+# GET and POST /add-customer
+# ADAPTED: copied from /add-supplier, with "supplier" changed to "customer".
+@app.route("/add-customer", methods=["GET", "POST"])
+def add_customer_page():
+    error = None
+
+    if request.method == "POST":
+        try:
+            store.customers.add_contact(
+                request.form.get("code", ""),
+                request.form.get("name", ""),
+                request.form.get("phone", ""),
+                request.form.get("email", "")
+            )
+            store.storage.save_data()
+
+            return redirect(url_for("contacts_page"))
+        except ValueError as problem:
+            error = str(problem)
+
+    return render_template("add_contact.html", kind="Customer", form=request.form, error=error)
+
+
+# ************************************************************
+# PART 2: THE JSON API (DAYS 23-24)
+#
+# These routes return JSON. Test them with Postman.
+# ************************************************************
 
 # ============================================================
 # PRODUCTS: READ (GET)
@@ -319,168 +493,6 @@ def create_customer():
     store.storage.save_data()
 
     return jsonify(contact_to_json(customer)), 201
-
-
-# ============================================================
-# STOCK RECEIPTS (DAY 25)
-# ============================================================
-
-# POST /stock-receipts
-# Body: {"code": "PR101", "quantity": 5}
-# Record stock that has arrived at the store.
-@app.post("/stock-receipts")
-def receive_stock():
-    try:
-        data = get_json_body()
-        check_allowed_fields(data, ["code", "quantity"])
-        check_required_fields(data, ["code", "quantity"])
-        check_text(data, "code")
-        check_whole_number(data, "quantity")
-    except ValueError as error:
-        return jsonify({"error": str(error)}), 400
-
-    product = store.products.find_product(data["code"])
-
-    if product is None:
-        return jsonify({"error": "Product not found."}), 404
-
-    # add_stock() checks the quantity is more than 0.
-    try:
-        store.products.add_stock(product.code, data["quantity"])
-    except ValueError as error:
-        return jsonify({"error": str(error)}), 400
-
-    store.storage.save_data()
-
-    return jsonify({"received": data["quantity"], "product": product_to_json(product)})
-
-
-# ============================================================
-# ORDERS (DAY 25)
-#
-# An order moves through these statuses:
-#     Draft  --confirm-->  Confirmed  --cancel-->  Cancelled
-#     Draft  --cancel--->  Cancelled
-#
-# GET only READS. Every change uses POST.
-# ============================================================
-
-# POST /orders
-# Create a new, empty draft order.
-@app.post("/orders")
-def create_order():
-    order = store.drafts.create_draft_order()
-
-    store.storage.save_data()
-
-    return jsonify(order.to_dict()), 201
-
-
-# GET /orders
-@app.get("/orders")
-def list_orders():
-    orders = []
-    for order in store.data.draft_orders:
-        orders.append(order.to_dict())
-
-    return jsonify(orders)
-
-
-# GET /orders/D1001
-@app.get("/orders/<order_id>")
-def view_order(order_id):
-    order = store.drafts.find_draft_order(order_id)
-
-    if order is None:
-        return jsonify({"error": "Order not found."}), 404
-
-    return jsonify(order.to_dict())
-
-
-# POST /orders/D1001/items
-# Body: {"code": "PR102", "quantity": 2}
-# The client does NOT send a price. The price comes from the catalog.
-@app.post("/orders/<order_id>/items")
-def add_order_item(order_id):
-    order = store.drafts.find_draft_order(order_id)
-
-    if order is None:
-        return jsonify({"error": "Order not found."}), 404
-
-    if order.status != "Draft":
-        return jsonify({"error": "Items can only be added to draft orders."}), 409
-
-    # "price" is not an allowed field: the client cannot choose the price.
-    try:
-        data = get_json_body()
-        check_allowed_fields(data, ["code", "quantity"])
-        check_required_fields(data, ["code", "quantity"])
-        check_text(data, "code")
-        check_whole_number(data, "quantity")
-    except ValueError as error:
-        return jsonify({"error": str(error)}), 400
-
-    if store.products.find_product(data["code"]) is None:
-        return jsonify({"error": "Product not found."}), 404
-
-    # add_item_to_draft() checks the quantity and copies the price from the catalog.
-    try:
-        item = store.drafts.add_item_to_draft(order, data["code"], data["quantity"])
-    except ValueError as error:
-        return jsonify({"error": str(error)}), 400
-
-    store.storage.save_data()
-
-    return jsonify({"item": item.to_dict(), "order": order.to_dict()}), 201
-
-
-# POST /orders/D1001/confirm
-# Reduce the stock and change the status to Confirmed.
-@app.post("/orders/<order_id>/confirm")
-def confirm_order(order_id):
-    order = store.drafts.find_draft_order(order_id)
-
-    if order is None:
-        return jsonify({"error": "Order not found."}), 404
-
-    # Repeated action: an order can only be confirmed once.
-    if order.status != "Draft":
-        return jsonify({"error": "Only draft orders can be confirmed."}), 409
-
-    # Check first, change later: if one product does not have enough stock,
-    # NO stock is changed.
-    try:
-        store.drafts.confirm_order(order)
-    except ValueError as error:
-        return jsonify({"error": str(error)}), 400
-
-    store.storage.save_data()
-
-    return jsonify(order.to_dict())
-
-
-# POST /orders/D1001/cancel
-# Give the stock back (if confirmed) and change the status to Cancelled.
-@app.post("/orders/<order_id>/cancel")
-def cancel_order(order_id):
-    order = store.drafts.find_draft_order(order_id)
-
-    if order is None:
-        return jsonify({"error": "Order not found."}), 404
-
-    # Repeated action: an order can only be cancelled once,
-    # so the stock is never given back twice.
-    if order.status == "Cancelled":
-        return jsonify({"error": "Order is already cancelled."}), 409
-
-    try:
-        store.drafts.cancel_order(order)
-    except ValueError as error:
-        return jsonify({"error": str(error)}), 400
-
-    store.storage.save_data()
-
-    return jsonify(order.to_dict())
 
 
 # Start the web server.

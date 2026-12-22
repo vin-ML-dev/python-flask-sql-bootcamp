@@ -15,13 +15,16 @@ A program that helps a small store keep track of its products, stock, and custom
 | `storage.py` | `Storage` — load and save product, order and draft objects as JSON |
 | `csv_files.py` | `CsvFiles` — import products and export low-stock reports |
 | `money.py` | `Money` — exact Decimal money conversion |
-| `draft_orders.py` | `DraftOrder`, `DraftOrderManager` — draft orders containing multiple OrderItem objects; **Day 25:** `find_draft_order`, `confirm_order`, `cancel_order` |
+| `draft_orders.py` | `DraftOrder`, `DraftOrderManager` — draft orders containing multiple OrderItem objects |
 | `order_item.py` | `OrderItem` — one product line, with a saved unit price and line total |
 | `summaries.py` | `OrderSummary` — build and save a readable order summary file |
-| `web_app.py` | **Days 23-25:** the Flask web app: creates the app and the `InventoryApp`, and has all the routes (products, suppliers, customers, stock receipts, orders) |
+| `web_app.py` | **Days 23-24:** the Flask web app: creates the app and the `InventoryApp`, and has all the routes: the online store pages and the JSON API |
+| `templates/` | **Day 24:** the HTML pages of the online store (`base.html` is the shared layout) |
+| `static/style.css` | **Day 24:** the styles of the online store |
+| `form_checks.py` | **Day 24:** turn form text into a price or a stock number |
 | `api_checks.py` | **Day 24:** checks for incoming JSON: body, allowed fields, required fields, data types, page settings |
 | `contacts.py` | **Day 24:** `Contact`, `ContactManager` — suppliers and customers |
-| `api_requests.md` | **Days 23-25:** request examples to try in Postman |
+| `api_requests.md` | **Days 23-24:** request examples to try in Postman |
 | `compare_order_item.py` | `OrderItemComparison` — compares the old calculation and the new method |
 | `calculation_checks.py` | `CalculationChecks` — money, quantities, totals and saved-price checks |
 | `file_practice.py` | `FilePractice` — tries good, missing and damaged JSON files |
@@ -39,8 +42,8 @@ A program that helps a small store keep track of its products, stock, and custom
 | `tests/test_api.py` | **Day 23:** tests for the GET routes, using Flask's test client |
 | `tests/test_api_products.py` | **Day 24:** tests for creating and updating products, and pagination |
 | `tests/test_api_contacts.py` | **Day 24:** tests for the supplier and customer routes |
-| `tests/test_api_orders.py` | **Day 25:** order workflow tests, including failed and repeated actions |
-| `../theory.md` | Day 25 theory |
+| `tests/test_store_pages.py` | **Day 24:** tests for the online store pages |
+| `../theory.md` | Day 24 theory |
 
 ## Setup and run
 
@@ -64,14 +67,27 @@ pip install -r requirements.txt
 python main.py
 ```
 
-## Run the web app (Days 23-25)
+## Run the web app (Days 23-24)
 
 ```bash
 pip install -r requirements.txt
 python web_app.py
 ```
 
-Open http://127.0.0.1:5000/health in a browser, or use Postman. Stop the server with **Ctrl + C**.
+Open http://127.0.0.1:5000 in a browser to see the **online store**. Stop the server with **Ctrl + C**.
+
+### Online store pages (for people, in a browser)
+
+| Page | What it does |
+|---|---|
+| `/` | Shop: product cards, category links, 3 products per page |
+| `/shop/<code>` | One product |
+| `/add-product` | Form to add a product |
+| `/edit-product/<code>` | Form to change name, price, or category |
+| `/contacts` | Suppliers and customers |
+| `/add-supplier`, `/add-customer` | Forms to add a supplier or a customer |
+
+### JSON API (for programs, in Postman)
 
 | Route | What it does |
 |---|---|
@@ -82,11 +98,6 @@ Open http://127.0.0.1:5000/health in a browser, or use Postman. Stop the server 
 | `PATCH /products/<code>` | Update name, price, or category (stock cannot be changed here) |
 | `GET /suppliers`, `GET /suppliers/<code>`, `POST /suppliers` | Suppliers |
 | `GET /customers`, `GET /customers/<code>`, `POST /customers` | Customers |
-| `POST /stock-receipts` | Receive stock: `{"code": "PR101", "quantity": 5}` |
-| `POST /orders`, `GET /orders`, `GET /orders/<id>` | Create, list, and view orders |
-| `POST /orders/<id>/items` | Add an item: `{"code": "PR102", "quantity": 2}` (the price comes from the catalog) |
-| `POST /orders/<id>/confirm` | Confirm: reduces stock (all or nothing; only once) |
-| `POST /orders/<id>/cancel` | Cancel: gives stock back if confirmed (only once) |
 
 See `api_requests.md` for the expected responses.
 
@@ -200,6 +211,6 @@ pip install -r requirements.txt
 pytest -v
 ```
 
-All 68 tests should pass. The tests use temporary folders (`tmp_path`), so they never change the real `data` folder.
+All 59 tests should pass. The tests use temporary folders (`tmp_path`), so they never change the real `data` folder.
 
 The `app` fixture in `tests/conftest.py` creates an `InventoryApp` whose data folder is a temporary folder, with two practice products. Tests use it like the program does: `app.products`, `app.drafts`, and so on.

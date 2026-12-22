@@ -1,4 +1,4 @@
-# Day 25: Manage Orders through Flask
+# Day 25: Manage Orders through Flask, in the API and the Online Store
 
 ## Today's Topics
 
@@ -13,7 +13,8 @@
 9. GET requests only read data
 10. Check the data after a failed or repeated action
 11. Test the order workflow
-12. Important terms
+12. Add orders to the online store
+13. Important terms
 
 ---
 
@@ -21,8 +22,8 @@
 
 **Project:** Inventory and Order Management System for a small store.
 
-On Day 24, the API could create and update **products**.
-Today, the API can run the **whole order workflow**:
+On Day 24, the API and the online store could create and update **products**.
+Today, they can run the **whole order workflow**:
 
 ```
  receive stock  →  create order  →  add items  →  confirm  →  (cancel)
@@ -34,6 +35,7 @@ Today, we will:
 3. **Reuse** the stock checks we already built.
 4. Make sure a **failed** or **repeated** action **never** changes stock wrongly.
 5. Use **Postman** to receive stock, confirm an order, and cancel it, and **check the data** after each step.
+6. Add **order pages** to the **online store**, using the same methods.
 
 ---
 
@@ -100,7 +102,7 @@ POST /orders/D1001/cancel
 
 > No body is needed. The **address** says which order and which action.
 
-These routes are added to **`web_app.py`**, like the Day 23-24 routes. They use the same **`app`** and the same **`store`**.
+These routes are added to **PART 2** (the JSON API) of **`web_app.py`**. They use the same **`app`** and the same **`store`**.
 
 ---
 
@@ -479,7 +481,112 @@ def test_failed_confirm_changes_no_stock(client):
 
 ---
 
-## 12. Important Terms
+## 12. Add Orders to the Online Store
+
+The API can now manage orders. We add **pages** for the same actions, in **PART 1** of `web_app.py`.
+The pages and the API call the **same methods**, so the rules are the same.
+
+| Page | What the user does | Same action in the API | Both call |
+|---|---|---|---|
+| `/receive-stock` | Fills in the form | `POST /stock-receipts` | `add_stock()` |
+| `/shop/PR102` | Clicks **Add to order** | `POST /orders` and `POST /orders/D1001/items` | `create_draft_order()`, `add_item_to_draft()` |
+| `/order-list` | Looks at all orders | `GET /orders` | |
+| `/order-list/D1001` | Looks at one order | `GET /orders/D1001` | `find_draft_order()` |
+| **Confirm order** button | Clicks it | `POST /orders/D1001/confirm` | `confirm_order()` |
+| **Cancel order** button | Clicks it | `POST /orders/D1001/cancel` | `cancel_order()` |
+
+### The Add to Order Form
+
+```html
+<form method="post">
+    <label for="quantity">Quantity</label>
+    <input id="quantity" name="quantity" value="1">
+
+    <label for="order_id">Order</label>
+    <select id="order_id" name="order_id">
+        {% for order in drafts | reverse %}
+            <option value="{{ order.order_id }}">{{ order.order_id }}</option>
+        {% endfor %}
+        <option value="">New order</option>
+    </select>
+
+    <button class="button">Add to order</button>
+</form>
+```
+
+| HTML | Meaning |
+|---|---|
+| `<select>` | A drop-down list |
+| `<option value="D1001">` | One choice. The **`value`** is what the form sends |
+| `drafts \| reverse` | Go through the list backwards, so the **newest** draft comes first |
+
+> The page **shows** the price, but the form **does not send** it. The server reads it from the **catalog** (section 5).
+
+In the route, a form value is text, so we convert it first:
+
+```python
+# Check the quantity first, so a wrong value does not leave an empty order.
+quantity = read_quantity(request.form.get("quantity", ""))
+order_id = request.form.get("order_id", "")
+
+if order_id == "":
+    order = store.drafts.create_draft_order()
+else:
+    order = store.drafts.get_draft_order(order_id)
+
+store.drafts.add_item_to_draft(order, product.code, quantity)
+store.storage.save_data()
+```
+
+### Buttons for Confirm and Cancel
+
+A **link** sends **GET**, and GET must only **read** (section 9). So each button is a small **form** that sends **POST**:
+
+```html
+{% if order.status == "Draft" %}
+    <form method="post" action="{{ url_for('confirm_order_page', order_id=order.order_id) }}">
+        <button class="button">Confirm order</button>
+    </form>
+{% endif %}
+```
+
+| Part | Meaning |
+|---|---|
+| `{% if order.status == "Draft" %}` | Show the button only when this action is **allowed** |
+| `action="..."` | The address that receives the form |
+
+### The Confirm Route
+
+```python
+@app.post("/order-list/<order_id>/confirm")
+def confirm_order_page(order_id):
+    order = store.drafts.find_draft_order(order_id)
+
+    if order is None:
+        return render_template("order_not_found.html", order_id=order_id), 404
+
+    try:
+        store.drafts.confirm_order(order)
+    except ValueError as problem:
+        return render_template("order.html", order=order, error=str(problem))
+
+    store.storage.save_data()
+
+    return redirect(url_for("order_page", order_id=order.order_id))
+```
+
+| Result | API | Page |
+|---|---|---|
+| Success | JSON and **200** | **Redirect** to the order page |
+| Not enough stock | JSON and **400** | The order page with a **red message** |
+| Order does not exist | JSON and **404** | The "Order not found" page (**404**) |
+
+> **Hiding a button is not protection.** Someone can still send the request, for example with an old browser tab.
+> The **method** checks the status again, so a repeated action never changes the stock twice.
+
+---
+
+## 13. Important Terms
 
 | Term | Simple Meaning |
 |---|---|
@@ -495,6 +602,8 @@ def test_failed_confirm_changes_no_stock(client):
 | **409 Conflict** | The record's status does not allow this action |
 | **`needed_stock()`** | Adds up the quantity of each product in an order |
 | **`find_draft_order()`** | Returns the order, or `None` if it does not exist |
+| **`<select>`** | A drop-down list in a form |
+| **`action`** | The address that a form sends its data to |
 
 ---
 
@@ -512,18 +621,25 @@ def test_failed_confirm_changes_no_stock(client):
    - **Cancel** it
    - Try a **failed** confirm and **repeated** confirm and cancel
    - **Check the stock** after every step
-4. Add **workflow tests** in `tests/test_api_orders.py`.
+4. Add the **order pages** to the online store. Then, in the browser:
+   - **Receive** 5 Laptops
+   - Add **2 Mouse** and **1 Laptop** to one order
+   - **Confirm** it, and look at the stock in the shop
+   - **Cancel** it, and look at the stock again
+   - Order **99 Laptops**, and read the error
+5. Add **workflow tests** in `tests/test_api_orders.py` and `tests/test_order_pages.py`.
 
 ## Today's Git Task
 
 Commit and push:
 - ✅ The order routes (`web_app.py`)
 - ✅ The confirm and cancel logic (`draft_orders.py`)
-- ✅ The workflow tests (`tests/test_api_orders.py`)
+- ✅ The order pages (`templates/`, `static/style.css`, `form_checks.py`)
+- ✅ The workflow tests (`tests/test_api_orders.py`, `tests/test_order_pages.py`)
 
 ```bash
 git add .
-git commit -m "Add order routes: stock receipts, items, confirm, and cancel"
+git commit -m "Add orders to the API and the online store"
 git push
 ```
 
@@ -538,3 +654,5 @@ git push
 - A **repeated action** returns **409 Conflict** and **changes nothing**.
 - **GET only reads.** Every change uses **POST**.
 - After a failed or repeated action, **check the data**, not only the status code.
+- The **store pages** and the **API** call the **same methods**, so they follow the same rules.
+- **Confirm** and **Cancel** are buttons in a **POST form**, not links.

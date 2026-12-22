@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Receive stock{% endblock %}
+
+{% block content %}
+<h1>Receive stock</h1>
+<p>Record goods that have arrived at the store.</p>
+
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<form method="post">
+    <label for="code">Product</label>
+    <select id="code" name="code">
+        {% for product in products %}
+            <option value="{{ product.code }}" {% if product.code == code %}selected{% endif %}>
+                {{ product.name }} ({{ product.stock }} in stock)
+            </option>
+        {% endfor %}
+    </select>
+
+    <label for="quantity">Quantity received</label>
+    <input id="quantity" name="quantity" value="{{ request.form.quantity }}">
+
+    <button class="button">Receive stock</button>
+</form>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Add product{% endblock %}
+
+{% block content %}
+<h1>Add product</h1>
+
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+{# name="..." must match request.form.get("...") in web_app.py #}
+<form method="post">
+    <label for="code">Product code</label>
+    <input id="code" name="code" value="{{ form.code }}" placeholder="PR106">
+
+    <label for="name">Name</label>
+    <input id="name" name="name" value="{{ form.name }}">
+
+    <label for="price">Price (Rs)</label>
+    <input id="price" name="price" value="{{ form.price }}">
+
+    <label for="stock">Stock</label>
+    <input id="stock" name="stock" value="{{ form.stock }}">
+
+    <label for="category">Category</label>
+    <input id="category" name="category" value="{{ form.category }}" placeholder="General">
+
+    <button class="button">Add product</button>
+</form>
+{% endblock %}

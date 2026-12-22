@@ -1,0 +1,12 @@
+{
+    "SUP01": {
+        "name": "TechWorld Distributors",
+        "phone": "9876543210",
+        "email": "sales@techworld.example"
+    },
+    "SUP02": {
+        "name": "Accessory Hub",
+        "phone": "9123456780",
+        "email": ""
+    }
+}

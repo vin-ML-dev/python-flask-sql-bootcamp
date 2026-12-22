@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block title %}Order not found{% endblock %}
+
+{% block content %}
+<h1>Order not found</h1>
+<p>There is no order with the ID {{ order_id }}.</p>
+<a class="button" href="{{ url_for('order_list_page') }}">See all orders</a>
+{% endblock %}
