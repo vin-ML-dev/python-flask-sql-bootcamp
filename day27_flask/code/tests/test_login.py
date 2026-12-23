@@ -114,8 +114,8 @@ def test_a_changed_session_is_ignored(visitor):
     assert visitor.get("/order-list").status_code == 302
 
 
-def test_password_hash_hides_the_password():
-    password_hash = web_app.app.config["OPERATOR_PASSWORD_HASH"]
+def test_password_hash_hides_the_password(visitor):
+    password_hash = web_app.accounts.users["operator"]
 
     assert LOGIN["password"] not in password_hash
     assert check_password_hash(password_hash, LOGIN["password"])
@@ -182,7 +182,10 @@ def test_signed_in_order_workflow(visitor):
 # SECRETS
 # ------------------------------------------------------------
 
-def test_env_file_is_ignored_by_git():
+def test_secret_files_are_ignored_by_git():
     gitignore = Path(web_app.__file__).parent / ".gitignore"
 
-    assert ".env" in gitignore.read_text(encoding="utf-8").splitlines()
+    lines = gitignore.read_text(encoding="utf-8").splitlines()
+
+    assert ".env" in lines
+    assert "data/users.json" in lines

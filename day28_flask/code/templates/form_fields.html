@@ -1,0 +1,19 @@
+{# Day 26: shows every field of a Flask-WTF form. Other templates include this file. #}
+
+{# The hidden CSRF token #}
+{{ form.hidden_tag() }}
+
+{# An error about the token itself #}
+{% for message in form.errors.csrf_token %}
+    <p class="error">{{ message }} Nothing was changed. Refresh the page and try again.</p>
+{% endfor %}
+
+{% for field in form if field.name != "csrf_token" %}
+    {{ field.label }}
+    {{ field }}
+
+    {# The errors of this field, right under its box #}
+    {% for message in field.errors %}
+        <p class="field-error">{{ message }}</p>
+    {% endfor %}
+{% endfor %}

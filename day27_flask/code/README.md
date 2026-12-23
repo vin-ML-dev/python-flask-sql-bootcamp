@@ -24,7 +24,9 @@ A program that helps a small store keep track of its products, stock, and custom
 | `form_checks.py` | **Days 24-25:** turn form text into a price, a stock number, or a quantity |
 | `forms.py` | **Day 26:** the Flask-WTF form classes, with CSRF protection |
 | `csrf_demo/other_site.html` | **Day 26:** class demo of a form from "another site" |
-| `create_login.py` | **Day 27:** run once, to create the operator's login (writes `.env`) |
+| `accounts.py` | **Day 27:** `AccountManager` — create accounts and check logins |
+| `secret_key.py` | **Day 27:** reads the secret key from `.env` (makes one the first time) |
+| `data/users.json` | **Day 27:** usernames and password hashes. Made by the app, never in Git |
 | `.env.example` | **Day 27:** the names of the secret settings, without real values |
 | `api_checks.py` | **Day 24:** checks for incoming JSON: body, allowed fields, required fields, data types, page settings |
 | `contacts.py` | **Day 24:** `Contact`, `ContactManager` — suppliers and customers |
@@ -50,6 +52,7 @@ A program that helps a small store keep track of its products, stock, and custom
 | `tests/test_api_orders.py` | **Day 25:** order workflow tests for the API |
 | `tests/test_order_pages.py` | **Day 25:** order workflow tests for the store pages |
 | `tests/test_csrf.py` | **Day 26:** tests for the form errors and the CSRF protection |
+| `tests/test_accounts.py` | **Day 27:** tests for the Create account page |
 | `tests/test_login.py` | **Day 27:** tests for login, logout, and protected routes |
 | `../theory.md` | Day 27 theory |
 
@@ -79,12 +82,13 @@ python main.py
 
 ```bash
 pip install -r requirements.txt
-python create_login.py      # only the first time
 python web_app.py
 ```
 
-`create_login.py` asks for a username and a password, and saves them in `.env` (the password only as a hash).
-`.env` is secret and is never in Git. Forgot the password? Run `create_login.py` again and restart the app.
+**First run:** click **Log in**, and create the first account on the **Create account** page.
+After that, only a logged-in operator can create more accounts (menu → **Accounts**).
+
+Forgot the password? Stop the app, delete `data/users.json`, start the app, and create an account again. This deletes **all** accounts.
 
 **Visitors** can only look at the shop and the products. Everything else needs a **login**.
 
@@ -94,7 +98,9 @@ Open http://127.0.0.1:5000 in a browser to see the **online store**. Stop the se
 
 | Page | What it does |
 |---|---|
-| `/login` | Log in as the store operator |
+| `/signup` | Create an account (everyone for the first one, then only an operator) |
+| `/login` | Log in as a store operator |
+| `/accounts` | The usernames of the operators |
 | `/` | Shop: product cards, category links, 3 products per page |
 | `/shop/<code>` | One product, with an "Add to order" form |
 | `/add-product` | Form to add a product |
@@ -238,6 +244,6 @@ pip install -r requirements.txt
 pytest -v
 ```
 
-All 111 tests should pass. The tests use temporary folders (`tmp_path`), so they never change the real `data` folder.
+All 118 tests should pass. The tests use temporary folders (`tmp_path`), so they never change the real `data` folder.
 
 The `app` fixture in `tests/conftest.py` creates an `InventoryApp` whose data folder is a temporary folder, with two practice products. Tests use it like the program does: `app.products`, `app.drafts`, and so on.

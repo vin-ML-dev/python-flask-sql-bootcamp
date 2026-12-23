@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Low stock{% endblock %}
+
+{% block content %}
+<h1>Low stock</h1>
+{% include "report_links.html" %}
+
+<form method="get" class="report-filters">
+    <div>
+        <label for="limit">Stock is this number or less</label>
+        <input id="limit" name="limit" value="{{ limit }}">
+    </div>
+    <button class="button">Show report</button>
+</form>
+
+{% if error %}
+    <p class="error">{{ error }}</p>
+{% elif not rows %}
+    <p class="empty">No low stock. Every product has more than {{ limit }} units.</p>
+{% else %}
+    <table>
+        <tr><th>Code</th><th>Product</th><th>Category</th><th>Stock</th><th></th></tr>
+        {% for row in rows %}
+        <tr>
+            <td>{{ row.code }}</td>
+            <td>{{ row.product }}</td>
+            <td>{{ row.category }}</td>
+            <td>{{ row.stock }}</td>
+            <td><a href="{{ url_for('receive_stock_page', code=row.code) }}">Receive stock</a></td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <a class="button" href="{{ url_for('low_stock_download_page', limit=limit) }}">Download CSV</a>
+{% endif %}
+{% endblock %}

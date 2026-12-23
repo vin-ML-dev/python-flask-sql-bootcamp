@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Sales report{% endblock %}
+
+{% block content %}
+<h1>Sales report</h1>
+{% include "report_links.html" %}
+{% include "report_filters.html" %}
+
+{% if error %}
+    <p class="error">{{ error }}</p>
+{% elif not rows %}
+    <p class="empty">No sales for these filters. Try other dates or another product.</p>
+{% else %}
+    <div class="totals">
+        <p><strong>{{ totals.orders }}</strong> orders</p>
+        <p><strong>{{ totals.units }}</strong> units sold</p>
+        <p><strong>Rs {{ totals.revenue }}</strong> revenue</p>
+    </div>
+
+    <table>
+        <tr><th>Order date</th><th>Order</th><th>Product</th><th>Quantity</th><th>Total</th></tr>
+        {% for row in rows %}
+        <tr>
+            <td>{{ row.date[:10] }}</td>
+            <td>{{ row.order_id }}</td>
+            <td>{{ row.product }}</td>
+            <td>{{ row.quantity }}</td>
+            <td>Rs {{ row.total }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    {# The same filters, so the file has the same rows as the page #}
+    <a class="button" href="{{ url_for('sales_download_page', **filters) }}">Download CSV</a>
+{% endif %}
+{% endblock %}

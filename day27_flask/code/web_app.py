@@ -1,8 +1,7 @@
 """
 Day 23-27: our store as a web app, with Flask.
 
-Run once:  python create_login.py   (makes the login of the store operator)
-Run:       python web_app.py
+Run:  python web_app.py
 Then open: http://127.0.0.1:5000
 
 The app has two parts, and both use the same store and the same data:
@@ -25,19 +24,15 @@ Day 26 changes the online store:
     Every form is a Flask-WTF form (forms.py), with CSRF protection
 
 Day 27 adds:
-    Login and logout for the store operator
+    Create account, login, and logout for the store operators
     Visitors can only look at products. Everything else needs a login
     CSRF protection for every change, in the API too
 """
 
-import os
-from pathlib import Path
-
-from dotenv import load_dotenv
 from flask import Flask, jsonify, redirect, render_template, request, session, url_for
 from flask_wtf.csrf import CSRFError, CSRFProtect, generate_csrf
-from werkzeug.security import check_password_hash
 
+from accounts import AccountManager
 from api_checks import (
     check_allowed_fields,
     check_number,
@@ -48,20 +43,13 @@ from api_checks import (
     read_page_settings
 )
 from form_checks import read_price, read_quantity, read_stock
-from forms import AddProductForm, AddToOrderForm, ButtonForm, ContactForm, EditProductForm, LoginForm, ReceiveStockForm
+from forms import AddProductForm, AddToOrderForm, ButtonForm, ContactForm, EditProductForm, LoginForm, ReceiveStockForm, SignupForm
 from main import InventoryApp
+from secret_key import get_secret_key
 
 
 # Create the Flask app.
 app = Flask(__name__)
-
-# Read the secret settings from the .env file. They are NOT in the code.
-load_dotenv(Path(__file__).parent / ".env")
-
-# Flask seals the session and the CSRF tokens with this key.
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY")
-app.config["OPERATOR_USERNAME"] = os.environ.get("OPERATOR_USERNAME")
-app.config["OPERATOR_PASSWORD_HASH"] = os.environ.get("OPERATOR_PASSWORD_HASH")
 
 # The browser does not send our session cookie with a form from another site.
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
@@ -69,6 +57,9 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 # Create our store (the same classes as the menu) and load the data.
 store = InventoryApp()
 store.storage.load_data()
+
+# The accounts that can log in (data/users.json).
+accounts = AccountManager()
 
 # How many products to show on one page of the online store.
 PRODUCTS_PER_PAGE = 3
@@ -118,10 +109,18 @@ def is_page():
 def require_login():
     # The operator is logged in.
     if "username" in session:
-        return
+        if accounts.account_exists(session["username"]):
+            return
+
+        # This account does not exist any more. Forget the old session.
+        session.clear()
 
     # Everyone can open and send the login form.
     if request.endpoint == "login_page":
+        return
+
+    # Everyone can create the FIRST account. After that, only an operator can.
+    if request.endpoint == "signup_page" and not accounts.has_accounts():
         return
 
     # Visitors can look (GET), but they cannot change anything (POST, PATCH).
@@ -159,14 +158,15 @@ def login_page():
     form = LoginForm()
     error = None
 
-    if form.validate_on_submit():
-        right_username = form.username.data == app.config["OPERATOR_USERNAME"]
-        right_password = check_password_hash(app.config["OPERATOR_PASSWORD_HASH"], form.password.data)
+    # No account yet: create the first one.
+    if not accounts.has_accounts():
+        return redirect(url_for("signup_page"))
 
-        if right_username and right_password:
+    if form.validate_on_submit():
+        if accounts.check_login(form.username.data, form.password.data):
             # Start a new session, and remember who is logged in.
             session.clear()
-            session["username"] = form.username.data
+            session["username"] = form.username.data.strip().lower()
 
             return redirect(url_for("shop"))
 
@@ -174,6 +174,40 @@ def login_page():
         error = "Wrong username or password."
 
     return render_template("login.html", form=form, error=error)
+
+
+# GET  /signup   show the form
+# POST /signup   create the account
+# require_login() decides who can open this page.
+@app.route("/signup", methods=["GET", "POST"])
+def signup_page():
+    form = SignupForm()
+    error = None
+
+    if form.validate_on_submit():
+        try:
+            username = accounts.create_account(form.username.data, form.password.data)
+
+            # An operator made an account for another person: show the list.
+            if "username" in session:
+                return redirect(url_for("accounts_page"))
+
+            # The first account: log in now.
+            session.clear()
+            session["username"] = username
+
+            return redirect(url_for("shop"))
+        except ValueError as problem:
+            error = str(problem)
+
+    return render_template("signup.html", form=form, error=error)
+
+
+# GET /accounts
+# The usernames only. Never show a password or a hash.
+@app.get("/accounts")
+def accounts_page():
+    return render_template("accounts.html", usernames=sorted(accounts.users))
 
 
 # POST /logout
@@ -925,8 +959,7 @@ def cancel_order(order_id):
 
 # Start the web server.
 if __name__ == "__main__":
-    # Do not start without the secret settings.
-    if not app.config["SECRET_KEY"] or not app.config["OPERATOR_USERNAME"] or not app.config["OPERATOR_PASSWORD_HASH"]:
-        raise SystemExit("No login found. Run this first: python create_login.py")
+    # The key is NOT in the code. It is in the .env file.
+    app.config["SECRET_KEY"] = get_secret_key()
 
     app.run(debug=True)

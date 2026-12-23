@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+.vscode/
+*.tmp
+.pytest_cache/
+.env
+data/users.json

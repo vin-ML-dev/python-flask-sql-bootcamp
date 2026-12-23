@@ -1,0 +1,22 @@
+{# Day 28: the filter form of the sales and stock-history reports.
+   method="get" puts the filters in the address. It only reads, so it needs no CSRF token. #}
+<form method="get" class="report-filters">
+    <div>
+        <label for="from_date">From date</label>
+        <input type="date" id="from_date" name="from_date" value="{{ filters.from_date }}">
+    </div>
+    <div>
+        <label for="to_date">To date</label>
+        <input type="date" id="to_date" name="to_date" value="{{ filters.to_date }}">
+    </div>
+    <div>
+        <label for="product">Product</label>
+        <select id="product" name="product">
+            <option value="">All products</option>
+            {% for product in products %}
+                <option value="{{ product.code }}" {% if product.code == filters.product %}selected{% endif %}>{{ product.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <button class="button">Show report</button>
+</form>

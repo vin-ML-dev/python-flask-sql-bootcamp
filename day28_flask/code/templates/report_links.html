@@ -1,0 +1,6 @@
+{# Day 28: the links between the three reports #}
+<div class="filters">
+    <a href="{{ url_for('sales_report_page') }}" {% if request.endpoint == "sales_report_page" %}class="active"{% endif %}>Sales</a>
+    <a href="{{ url_for('low_stock_page') }}" {% if request.endpoint == "low_stock_page" %}class="active"{% endif %}>Low stock</a>
+    <a href="{{ url_for('stock_history_page') }}" {% if request.endpoint == "stock_history_page" %}class="active"{% endif %}>Stock history</a>
+</div>

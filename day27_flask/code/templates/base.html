@@ -19,6 +19,7 @@
                 <a href="{{ url_for('receive_stock_page') }}">Receive stock</a>
                 <a href="{{ url_for('add_product_page') }}">Add product</a>
                 <a href="{{ url_for('contacts_page') }}">Contacts</a>
+                <a href="{{ url_for('accounts_page') }}">Accounts</a>
 
                 {# Logging out is a change, so it is a POST form with a CSRF token #}
                 <form method="post" action="{{ url_for('logout_page') }}">

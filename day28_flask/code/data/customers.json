@@ -1,0 +1,12 @@
+{
+    "CUS01": {
+        "name": "Asha Verma",
+        "phone": "9000011111",
+        "email": "asha@example.com"
+    },
+    "CUS02": {
+        "name": "Rohan Mehta",
+        "phone": "9000022222",
+        "email": ""
+    }
+}

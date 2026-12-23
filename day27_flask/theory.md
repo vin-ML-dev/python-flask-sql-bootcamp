@@ -1,4 +1,4 @@
-# Day 27: Add a Login for the Store Operator
+# Day 27: Create Accounts and Log In
 
 ## Today's Topics
 
@@ -6,7 +6,7 @@
 2. Login, logout, and sessions
 3. Password hashing: never save a readable password
 4. Secret settings: the `.env` file
-5. Create the operator's login
+5. Create an account in the store
 6. The login and logout routes
 7. Protect the store: who can do what?
 8. CSRF protection for every change
@@ -37,15 +37,7 @@ source .venv/bin/activate       # Mac/Linux
 pip install -r requirements.txt
 ```
 
-**Step 4: Create the operator's login** (only the first time)
-
-```bash
-python create_login.py
-```
-
-Type a username and a password (at least 8 characters). You **do not see** the password while you type. This is normal.
-
-**Step 5: Start the web app**
+**Step 4: Start the web app**
 
 ```bash
 python web_app.py
@@ -55,13 +47,12 @@ python web_app.py
  * Running on http://127.0.0.1:5000
 ```
 
-**Step 6: Open it in the browser**
+**Step 5: Open it in the browser, and create your account**
 
-| Open | You see |
-|---|---|
-| http://127.0.0.1:5000 | The **online store**, as a visitor |
-| http://127.0.0.1:5000/login | Log in as the operator |
-| http://127.0.0.1:5000/order-list | All orders (only after login) |
+1. Open http://127.0.0.1:5000. You see the **online store**, as a visitor.
+2. Click **Log in**. The first time, there is no account, so you see the **Create account** page.
+3. Type a username and a password (at least 8 characters). Click **Create account**.
+4. You are logged in. The menu now shows **Orders**, **Receive stock**, and more.
 
 **To stop the app:** press **Ctrl + C** in the terminal.
 
@@ -70,11 +61,10 @@ python web_app.py
 | File | Run it? | What it does |
 |---|---|---|
 | **`web_app.py`** | ✅ **Yes** | Starts the Flask web app |
-| `create_login.py` | Run **once**, before `web_app.py` | Creates the login of the operator |
 | `main.py` | Only for the old menu | The terminal menu from Day 15. Do not run it together with `web_app.py` |
 | The other `.py` files | ❌ No | `web_app.py` imports them |
 
-**To run the tests:** `pytest -v` → **111 passed**
+**To run the tests:** `pytest -v` → **118 passed**
 
 ### If Something Goes Wrong
 
@@ -83,8 +73,7 @@ python web_app.py
 | `No module named 'flask'` (or another package) | Activate `.venv`, then do Step 3 again |
 | `can't open file 'web_app.py'` | You are in the wrong folder. Go to the `code` folder: `cd code` |
 | `Address already in use` | The app is already running in another terminal. Stop it with **Ctrl + C** |
-| `No login found` | Run `python create_login.py` first |
-| `Wrong username or password`, and you forgot it | Run `python create_login.py` again, then restart the app |
+| `Wrong username or password`, and you forgot it | Stop the app, delete `data/users.json`, start the app, and create an account again. This deletes **all** accounts |
 | The page looks old after a CSS change | Press **Ctrl + F5** |
 
 ---
@@ -96,7 +85,7 @@ python web_app.py
 Right now, **anyone** who opens our store can change prices, receive stock, and read customers' phone numbers. ❌
 
 Today, we will:
-1. Add a **login** for one person: the **store operator**.
+1. Add a **Create account** page and a **Log in** page for the **store operators**.
 2. Save the password as a **hash**, never as readable text.
 3. Keep our **secrets outside Git**.
 4. Let **visitors** only **look at products**. Everything else needs a **login**.
@@ -176,65 +165,130 @@ check_password_hash(password_hash, "wrong")          # False
 
 On Day 26, the secret key was **in the code**, so everyone who sees our GitHub repository sees it. ❌
 
-Now our secrets are in a file called **`.env`**, on **our computer only**:
+Now the key is in a file called **`.env`**, on **our computer only**:
 
 ```
 SECRET_KEY='4d54c36fcd60...'
-OPERATOR_USERNAME='operator'
-OPERATOR_PASSWORD_HASH='scrypt:32768:8:1$...'
 ```
 
 | File | What is inside | In Git? |
 |---|---|---|
-| **`.env`** | The **real** secrets | ❌ **Never** (it is in `.gitignore`) |
+| **`.env`** | The **real** key | ❌ **Never** (it is in `.gitignore`) |
+| **`data/users.json`** | The usernames and password **hashes** (section 5) | ❌ **Never** (it is in `.gitignore`) |
 | **`.env.example`** | Only the **names**, with empty values | ✅ Yes |
 
 > `.env.example` shows other people **which** settings the app needs.
 
-### Read the Settings
+### Read the Key
 
-The package **python-dotenv** reads the file:
+The file **`secret_key.py`** is **provided**. It uses the package **python-dotenv**:
+
+| Situation | What it does |
+|---|---|
+| First run: there is no `.env` | Makes `.env` with a new **random** key |
+| Later: `.env` is there | Reads the key from it |
+
+`web_app.py` only asks for the key:
 
 ```python
-load_dotenv(Path(__file__).parent / ".env")
-
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY")
-app.config["OPERATOR_USERNAME"] = os.environ.get("OPERATOR_USERNAME")
-app.config["OPERATOR_PASSWORD_HASH"] = os.environ.get("OPERATOR_PASSWORD_HASH")
+app.config["SECRET_KEY"] = get_secret_key()
 ```
 
-| Code | Meaning |
+| Code in `secret_key.py` | Meaning |
 |---|---|
-| `load_dotenv(...)` | Read the `.env` file |
+| `load_dotenv(ENV_FILE)` | Read the `.env` file |
 | `os.environ.get("SECRET_KEY")` | Get one setting (`None` if it is missing) |
+| `secrets.token_hex(32)` | Make a long random text |
 
 ---
 
-## 5. Create the Operator's Login
+## 5. Create an Account in the Store
 
-The file **`create_login.py`** is **provided**. Run it **once**:
+### The `AccountManager` Class: `accounts.py`
 
-```bash
-pip install -r requirements.txt
-python create_login.py
+Accounts are saved in **`data/users.json`**, like our products (Day 10):
+
+```json
+{
+    "asha": "scrypt:32768:8:1$1lzqWGHm...",
+    "ravi": "scrypt:32768:8:1$OPzw78QS..."
+}
 ```
 
-```
-Username (letters and numbers): operator
-Password (at least 8 characters):
-Type the password again:
-Login created. Now run: python web_app.py
+| Method | What it does |
+|---|---|
+| `has_accounts()` | Is there at least one account? |
+| `account_exists(username)` | Is there an account with this username? |
+| `create_account(username, password)` | Check the username, and save the **hash** |
+| `check_login(username, password)` | Are the username and the password right? |
+
+```python
+# Save the HASH, never the password.
+self.users[username] = generate_password_hash(password)
+
+Storage.write_json_file(self.users_file, self.users)
 ```
 
-> You **do not see** the password while you type it. This is normal.
+### The Form: `SignupForm`
 
-> **Forgot the password?** Nobody can read it from the hash. Run `create_login.py` again, and restart the app.
-
-If there is no `.env` file, the app does not start:
-
+```python
+class SignupForm(FlaskForm):
+    username = StringField("Username", validators=[
+        DataRequired("Username cannot be empty."),
+        Length(max=30, message="Username can have at most 30 characters.")
+    ])
+    password = PasswordField("Password (at least 8 characters)", validators=[
+        DataRequired("Password cannot be empty."),
+        Length(min=8, max=128, message="Password must have 8 to 128 characters.")
+    ])
+    password_again = PasswordField("Type the password again", validators=[
+        EqualTo("password", message="The passwords are different.")
+    ])
 ```
-No login found. Run this first: python create_login.py
+
+| New | Meaning |
+|---|---|
+| `PasswordField` | Hides what the user types: `••••••••` |
+| `Length(min=8)` | At least 8 characters |
+| `EqualTo("password")` | Must be the same as the `password` box |
+
+### The Route
+
+```python
+@app.route("/signup", methods=["GET", "POST"])
+def signup_page():
+    form = SignupForm()
+    error = None
+
+    if form.validate_on_submit():
+        try:
+            username = accounts.create_account(form.username.data, form.password.data)
+
+            # An operator made an account for another person: show the list.
+            if "username" in session:
+                return redirect(url_for("accounts_page"))
+
+            # The first account: log in now.
+            session.clear()
+            session["username"] = username
+
+            return redirect(url_for("shop"))
+        except ValueError as problem:
+            error = str(problem)
+
+    return render_template("signup.html", form=form, error=error)
 ```
+
+### Who Can Create an Account?
+
+Every account can **change prices, stock, and orders**. So we cannot let **everyone** make one. ❌
+
+| Situation | Who can open `/signup`? |
+|---|---|
+| **No account yet** (first run) | Everyone. The first person becomes the operator |
+| **There is an account** | Only an operator who is **logged in**: menu → **Accounts** → **Create account** |
+
+> **Think of a new shop:** the owner makes the first key. After that, only a person who already has a key can make another one.
 
 ---
 
@@ -248,14 +302,15 @@ def login_page():
     form = LoginForm()
     error = None
 
-    if form.validate_on_submit():
-        right_username = form.username.data == app.config["OPERATOR_USERNAME"]
-        right_password = check_password_hash(app.config["OPERATOR_PASSWORD_HASH"], form.password.data)
+    # No account yet: create the first one.
+    if not accounts.has_accounts():
+        return redirect(url_for("signup_page"))
 
-        if right_username and right_password:
+    if form.validate_on_submit():
+        if accounts.check_login(form.username.data, form.password.data):
             # Start a new session, and remember who is logged in.
             session.clear()
-            session["username"] = form.username.data
+            session["username"] = form.username.data.strip().lower()
 
             return redirect(url_for("shop"))
 
@@ -269,7 +324,7 @@ def login_page():
 |---|---|
 | `Wrong username or password.` | `Wrong password.` (now they know the username is right) |
 
-`LoginForm` is a Day 26 form class. **`PasswordField`** hides what the user types: `••••••••`
+> `LoginForm` is a form class with two boxes: `username` and `password`.
 
 ### Log Out
 
@@ -292,6 +347,7 @@ def logout_page():
 | Look at the shop and products | ✅ | ✅ |
 | Orders, contacts | ❌ | ✅ |
 | Add, edit, receive stock, confirm, cancel | ❌ | ✅ |
+| Create an account | Only the **first** one | ✅ |
 
 > Contacts have **phone numbers**, so even **looking** at them needs a login.
 
@@ -309,10 +365,18 @@ PUBLIC_ROUTES = ["static", "shop", "product_page", "health", "list_products", "v
 def require_login():
     # The operator is logged in.
     if "username" in session:
-        return
+        if accounts.account_exists(session["username"]):
+            return
+
+        # This account does not exist any more. Forget the old session.
+        session.clear()
 
     # Everyone can open and send the login form.
     if request.endpoint == "login_page":
+        return
+
+    # Everyone can create the FIRST account. After that, only an operator can.
+    if request.endpoint == "signup_page" and not accounts.has_accounts():
         return
 
     # Visitors can look (GET), but they cannot change anything (POST, PATCH).
@@ -447,7 +511,7 @@ The full steps are in **`api_requests.md`**.
 | `client` | The operator, **already logged in** (so the older tests still work) |
 | `csrf_client` | Logged in, with the CSRF check **on** |
 
-The tests use a **practice login**, never the real one from `.env`.
+The tests use a **practice account** in a temporary folder, never the real `data/users.json`.
 
 ### Signed-Out Access
 
@@ -472,6 +536,9 @@ def test_visitor_cannot_change_stock(visitor):
 | A visitor opens `/order-list` | Redirect to `/login` |
 | A visitor calls `GET /orders` | **401** |
 | Wrong password or username | `Wrong username or password.` |
+| No account yet | `/login` goes to `/signup` |
+| A visitor tries to make a **second** account | Redirect to `/login`, and no account is made |
+| The two passwords are different | An error under the box |
 | Logged in, but **no CSRF token** | **400**, and the stock is unchanged |
 | Logged in, with a token | The whole order workflow works |
 
@@ -487,6 +554,8 @@ def test_visitor_cannot_change_stock(visitor):
 | **Hash** | A text made from a password. It cannot be turned back |
 | **`generate_password_hash()`** | Makes a hash |
 | **`check_password_hash()`** | Checks a password against a hash |
+| **`accounts.py`** | Our class that creates accounts and checks logins |
+| **`EqualTo`** | A form check: two boxes must be the same |
 | **`.env`** | A file with our real secrets. Never in Git |
 | **`.env.example`** | The names of the settings, without real values |
 | **Environment variable** | A setting outside the code, read with `os.environ.get()` |
@@ -501,15 +570,16 @@ def test_visitor_cannot_change_stock(visitor):
 ## Today's Hands-On
 
 1. Install the new package: `pip install -r requirements.txt`
-2. Try `python web_app.py` **before** creating a login. Read the message.
-3. Run **`python create_login.py`**. Open `.env`: can you see your password?
+2. Start the app, click **Log in**, and create the **first account**. Try two **different** passwords first.
+3. Open **`data/users.json`**. Can you see your password? Then **log out**.
 4. As a **visitor**, open `/order-list`. Where do you go?
 5. Try a **wrong password**.
 6. Log in, make an order, **confirm** it, and **cancel** it. Check the stock.
 7. Open **`csrf_demo/other_site.html`** while you are logged in. Check the stock.
-8. **Log out**, and try `/contacts`.
-9. In **Postman**, log in and receive stock. Then try it **without** the `X-CSRFToken` header.
-10. Run the tests: `pytest -v`
+8. Open **Accounts**, and create an account for a friend. Log out, and log in with it.
+9. **Log out**, and try `/contacts` and `/signup`.
+10. In **Postman**, log in and receive stock. Then try it **without** the `X-CSRFToken` header.
+11. Run the tests: `pytest -v`
 
 ## Today's Git Task
 
@@ -519,19 +589,20 @@ First, check that the secrets are **not** in the list:
 git status
 ```
 
-> ⚠️ You must see **`.env.example`**, but **not** `.env`. If you see `.env`, stop, and check `.gitignore`.
+> ⚠️ You must see **`.env.example`**, but **not** `.env` and **not** `data/users.json`. If you see one of them, stop, and check `.gitignore`.
 
 Commit and push:
-- ✅ The login (`web_app.py`, `forms.py`, `create_login.py`, `templates/`)
-- ✅ The tests (`tests/test_login.py`)
+- ✅ The accounts and login (`accounts.py`, `secret_key.py`, `web_app.py`, `forms.py`, `templates/`)
+- ✅ The tests (`tests/test_accounts.py`, `tests/test_login.py`)
 - ✅ The example settings (`.env.example`, `.gitignore`)
 
 Do **not** push:
 - ❌ `.env`
+- ❌ `data/users.json`
 
 ```bash
 git add .
-git commit -m "Add operator login, protected routes, and secret settings"
+git commit -m "Add accounts, login, protected routes, and secret settings"
 git push
 ```
 
@@ -541,6 +612,7 @@ git push
 
 - A **session** remembers who is logged in. Flask **seals** it with the `SECRET_KEY`.
 - Save a **hash** of the password, never the password.
+- Anyone can create the **first** account. After that, only a logged-in **operator** can create one.
 - Real secrets go in **`.env`**, which is never in Git. **`.env.example`** shows only the names.
 - **`@app.before_request`** checks the login once, for every route. Everything is **closed by default**.
 - The **login** says **who** is asking. The **CSRF token** says the request came **from our own page**. We need both.

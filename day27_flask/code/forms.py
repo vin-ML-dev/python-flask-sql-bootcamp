@@ -7,7 +7,7 @@ Flask-WTF adds a hidden CSRF token to every form, and checks it for us.
 
 from flask_wtf import FlaskForm
 from wtforms import PasswordField, SelectField, StringField
-from wtforms.validators import DataRequired, ValidationError
+from wtforms.validators import DataRequired, EqualTo, Length, ValidationError
 
 from form_checks import read_price, read_quantity, read_stock
 
@@ -89,6 +89,22 @@ class LoginForm(FlaskForm):
 
     username = StringField("Username", validators=[DataRequired("Username cannot be empty.")])
     password = PasswordField("Password", validators=[DataRequired("Password cannot be empty.")])
+
+
+class SignupForm(FlaskForm):
+    """The "Create account" page (Day 27)."""
+
+    username = StringField("Username", validators=[
+        DataRequired("Username cannot be empty."),
+        Length(max=30, message="Username can have at most 30 characters.")
+    ])
+    password = PasswordField("Password (at least 8 characters)", validators=[
+        DataRequired("Password cannot be empty."),
+        Length(min=8, max=128, message="Password must have 8 to 128 characters.")
+    ])
+    password_again = PasswordField("Type the password again", validators=[
+        EqualTo("password", message="The passwords are different.")
+    ])
 
 
 class ButtonForm(FlaskForm):

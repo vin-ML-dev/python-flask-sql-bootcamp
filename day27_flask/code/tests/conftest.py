@@ -5,6 +5,7 @@ import json
 import pytest
 from werkzeug.security import generate_password_hash
 
+from accounts import AccountManager
 from main import InventoryApp
 from products import Product
 
@@ -55,7 +56,7 @@ def products_file(tmp_path):
     return path
 
 
-# Day 27: a practice login, only for the tests. The real one is in .env.
+# Day 27: a practice account, only for the tests. Real accounts are in data/users.json.
 TEST_USERNAME = "operator"
 TEST_PASSWORD = "practice-password"
 TEST_PASSWORD_HASH = generate_password_hash(TEST_PASSWORD)
@@ -76,10 +77,10 @@ def visitor(products_file):
     web_app.store = InventoryApp(products_file.parent)
     web_app.store.storage.load_data()
 
-    # Day 27: use the practice login, not the one in .env.
+    # Day 27: use a practice account, in the temporary folder.
     web_app.app.config["SECRET_KEY"] = "only-for-tests"
-    web_app.app.config["OPERATOR_USERNAME"] = TEST_USERNAME
-    web_app.app.config["OPERATOR_PASSWORD_HASH"] = TEST_PASSWORD_HASH
+    web_app.accounts = AccountManager(products_file.parent)
+    web_app.accounts.users = {TEST_USERNAME: TEST_PASSWORD_HASH}
 
     # Day 26: switch the CSRF check off, so most tests can send a form without a token.
     web_app.app.config["WTF_CSRF_ENABLED"] = False

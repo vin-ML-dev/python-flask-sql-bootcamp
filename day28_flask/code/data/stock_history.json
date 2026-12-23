@@ -1,0 +1,8 @@
+[
+    {"created_at": "2026-12-01 09:00:00", "code": "PR101", "name": "Laptop", "change": 10, "stock_after": 10, "reason": "Opening stock"},
+    {"created_at": "2026-12-01 09:00:00", "code": "PR102", "name": "Mouse", "change": 50, "stock_after": 50, "reason": "Opening stock"},
+    {"created_at": "2026-12-01 09:00:00", "code": "PR103", "name": "Keyboard", "change": 30, "stock_after": 30, "reason": "Opening stock"},
+    {"created_at": "2026-12-01 09:00:00", "code": "PR104", "name": "Monitor", "change": 15, "stock_after": 15, "reason": "Opening stock"},
+    {"created_at": "2026-12-01 09:00:00", "code": "PR105", "name": "USB Cable", "change": 20, "stock_after": 20, "reason": "Opening stock"},
+    {"created_at": "2026-12-10 09:00:00", "code": "PR105", "name": "USB Cable", "change": -1, "stock_after": 19, "reason": "Order 1001"}
+]

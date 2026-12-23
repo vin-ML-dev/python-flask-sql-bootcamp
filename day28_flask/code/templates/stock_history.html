@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Stock history{% endblock %}
+
+{% block content %}
+<h1>Stock history</h1>
+{% include "report_links.html" %}
+{% include "report_filters.html" %}
+
+{% if error %}
+    <p class="error">{{ error }}</p>
+{% elif not rows %}
+    <p class="empty">No stock changes for these filters. Try other dates or another product.</p>
+{% else %}
+    <table>
+        <tr><th>Date</th><th>Product</th><th>Change</th><th>Stock after</th><th>Reason</th></tr>
+        {% for row in rows %}
+        <tr>
+            <td>{{ row.date }}</td>
+            <td>{{ row.product }}</td>
+            {# Show a + in front of stock that came in #}
+            <td class="{% if row.change > 0 %}in{% else %}out{% endif %}">{% if row.change > 0 %}+{% endif %}{{ row.change }}</td>
+            <td>{{ row.stock_after }}</td>
+            <td>{{ row.reason }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <a class="button" href="{{ url_for('stock_history_download_page', **filters) }}">Download CSV</a>
+{% endif %}
+{% endblock %}

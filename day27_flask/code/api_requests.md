@@ -18,6 +18,8 @@ For **POST** and **PATCH** requests in Postman: open the **Body** tab → choose
 
 `GET /health`, `GET /products`, and `GET /products/<code>` are public. **All the other requests need a login**, and every **POST** and **PATCH** also needs a **CSRF token**.
 
+First, create an account in the browser: http://127.0.0.1:5000/login. Then use the same username and password in Postman.
+
 | Step | Request | What to send | Status |
 |---|---|---|---|
 | 1 | `GET /csrf-token` | | 200 OK. Copy the token |

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}Accounts{% endblock %}
+
+{% block content %}
+<h1>Accounts</h1>
+<p>These people can log in and manage the store.</p>
+
+<table>
+    <tr><th>Username</th></tr>
+    {% for username in usernames %}
+    <tr><td>{{ username }}{% if username == session.username %} (you){% endif %}</td></tr>
+    {% endfor %}
+</table>
+
+<a class="button" href="{{ url_for('signup_page') }}">Create account</a>
+{% endblock %}

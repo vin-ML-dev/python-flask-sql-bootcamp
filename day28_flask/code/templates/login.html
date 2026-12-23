@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Log in{% endblock %}
+
+{% block content %}
+<h1>Log in</h1>
+<p>For the store operator.</p>
+
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<form method="post">
+    {% include "form_fields.html" %}
+
+    <button class="button">Log in</button>
+</form>
+
+<p class="small">Need an account? Ask a store operator to create one for you.</p>
+{% endblock %}
